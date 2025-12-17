@@ -3,6 +3,7 @@ package com.example.eureka.metricas.domain;
 
 
 import com.example.eureka.entrepreneurship.domain.model.Emprendimientos;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -11,6 +12,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 @Entity
 @Data
 @NoArgsConstructor
@@ -31,9 +33,6 @@ public class MetricasGenerales {
 
     @Column(name = "vistas", nullable = false)
     private Integer vistas;
-
-    @Column(name = "nivel_valoracion")
-    private Integer nivelValoracion;
 
     @Column(name = "fecha_registro", nullable = false)
     private LocalDateTime fechaRegistro;
