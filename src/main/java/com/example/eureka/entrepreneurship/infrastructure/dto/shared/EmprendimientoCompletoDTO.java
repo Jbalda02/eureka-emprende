@@ -12,6 +12,8 @@ import java.util.List;
  * DTO que contiene TODOS los datos del emprendimiento y sus relaciones
  * Se usa para guardar en JSONB en solicitudes_aprobacion
  */
+import java.util.List;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -24,6 +26,9 @@ public class EmprendimientoCompletoDTO {
     private Boolean activoEmprendimiento;
     private Boolean aceptaDatosPublicos;
     private Integer tipoEmprendimientoId;
+
+    private Integer tipoPersonaJuridicaId;
+    private String tipoPersonaJuridicaDescripcion;
     private Integer ciudadId;
 
     // Información del representante (si existe)
@@ -36,5 +41,9 @@ public class EmprendimientoCompletoDTO {
     private List<EmprendimientoPresenciaDigitalDTO> presenciasDigitales;
     private List<EmprendimientoDeclaracionesDTO> declaracionesFinales;
     private List<EmprendimientoParticipacionDTO> participacionesComunidad;
+
+    // NUEVO: multimedia
+    private List<MultimediaDTO> multimedia;
+
     private UsuarioDTO usuario;
 }
