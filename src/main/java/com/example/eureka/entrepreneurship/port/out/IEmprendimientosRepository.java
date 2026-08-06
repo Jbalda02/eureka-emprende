@@ -41,7 +41,7 @@ where lower(e.nombreComercial) like lower(concat('%', coalesce(:nombre,  e.nombr
   and lower(te.tipo)            like lower(concat('%', coalesce(:tipo,    te.tipo),          '%'))
   and lower(te.subTipo)         like lower(concat('%', coalesce(:subtipo, te.subTipo),       '%'))
   and lower(ci.nombreCiudad)    like lower(concat('%', coalesce(:ciudad,  ci.nombreCiudad),  '%'))
-  and lower(c.nombre)           like lower(concat('%', coalesce(:categoria, c.nombre),       '%'))
+  and (c.nombre is null or lower(c.nombre) like lower(concat('%', coalesce(:categoria, c.nombre), '%')))
   and e.estadoEmprendimiento = 'PUBLICADO'
 """)
     Page<EmprendimientoListadoResponseDTO> findByFiltrosListado(

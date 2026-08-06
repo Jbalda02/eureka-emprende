@@ -1,4 +1,15 @@
 services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: eurekaEmprende
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
   mongodb:
     image: 'mongodb/mongodb-community-server:7.0.0-ubuntu2204'
     environment:
@@ -8,3 +19,22 @@ services:
     ports:
       - "27017:27017"
     restart: unless-stopped
+
+  backend:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/eurekaEmprende
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgres
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - GPT_KEY=${GPT_KEY}
+    depends_on:
+      - postgres
+      - mongodb
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
