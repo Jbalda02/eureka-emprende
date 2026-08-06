@@ -8,6 +8,16 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Scripts que se ejecutan solo al crear la base por primera vez
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+      # Respaldo que consume el script de restauracion
+      - ../dump-copy-1-eurekaEmprende-202602170822.sql:/tmp/respaldo.pgdump:ro
+    healthcheck:
+      # Solo reporta "healthy" cuando la restauracion inicial termino
+      test: ["CMD-SHELL", "pg_isready -U postgres -d eurekaEmprende -h 127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     restart: unless-stopped
 
   mongodb:
@@ -32,8 +42,11 @@ services:
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
       - GPT_KEY=${GPT_KEY}
     depends_on:
-      - postgres
-      - mongodb
+      postgres:
+        # Espera a que la base este restaurada, no solo arrancada
+        condition: service_healthy
+      mongodb:
+        condition: service_started
     restart: unless-stopped
 
 volumes:
