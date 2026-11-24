@@ -1,6 +1,9 @@
 HELP.md
 target/
 
+### Archivos subidos en desarrollo ###
+uploads/
+
 ### Variables de entorno (nunca versionar) ###
 .env
 .env.local

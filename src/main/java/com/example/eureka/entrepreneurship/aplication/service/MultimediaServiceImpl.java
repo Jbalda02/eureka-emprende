@@ -43,7 +43,7 @@ public class MultimediaServiceImpl implements MultimediaService {
                         "Emprendimiento no encontrado con ID: " + emprendimientoId));
 
         try {
-            // 1. Subir archivo a S3
+            // 1. Subir archivo al almacenamiento
             String urlArchivo = fileStorageService.uploadFile(archivo);
 
             // 2. Crear entidad Multimedia
@@ -100,11 +100,11 @@ public class MultimediaServiceImpl implements MultimediaService {
         Multimedia multimedia = empMultimedia.getMultimedia();
 
         try {
-            // 1. Eliminar archivo de S3
+            // 1. Eliminar archivo del almacenamiento
             String fileName = extractFileNameFromUrl(multimedia.getUrlArchivo());
             if (fileName != null) {
                 fileStorageService.deleteFile(fileName);
-                log.info("Archivo eliminado de S3: {}", fileName);
+                log.info("Archivo eliminado: {}", fileName);
             }
 
             // 2. Eliminar relación emprendimiento-multimedia
@@ -154,7 +154,7 @@ public class MultimediaServiceImpl implements MultimediaService {
     }
 
     /**
-     * Extraer nombre del archivo de la URL de S3
+     * Extraer nombre del archivo de su URL
      */
     private String extractFileNameFromUrl(String url) {
         if (url == null || url.isEmpty()) {

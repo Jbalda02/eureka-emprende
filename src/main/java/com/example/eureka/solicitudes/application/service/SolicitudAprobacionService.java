@@ -19,6 +19,7 @@ import com.example.eureka.metricas.domain.MetricasBasicas;
 import com.example.eureka.shared.enums.EstadoEmprendimiento;
 import com.example.eureka.general.infrastructure.dto.CategoriasDTO;
 import com.example.eureka.notificacion.port.in.NotificacionService;
+import com.example.eureka.shared.storage.FileStorageService;
 import com.example.eureka.shared.util.PageResponseDTO;
 import com.example.eureka.solicitudes.domain.model.HistorialRevision;
 import com.example.eureka.solicitudes.domain.model.SolicitudAprobacion;
@@ -32,6 +33,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -41,6 +43,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class SolicitudAprobacionService {
 
+    private final FileStorageService fileStorageService;
     private final ISolicitudAprobacionRepository solicitudRepository;
     private final IHistorialRevisionRepository historialRepository;
     private final IEmprendimientosRepository emprendimientosRepository;
@@ -855,7 +858,7 @@ public class SolicitudAprobacionService {
 
                         Multimedia nueva = new Multimedia();
                         nueva.setNombreActivo(mDto.getNombreActivo());
-                        nueva.setUrlArchivo(mDto.getUrlArchivo());
+                        nueva.setUrlArchivo(guardarSiEsBase64(mDto.getUrlArchivo()));
                         // setea aquí otros campos de Multimedia si tienes
                         multimediaRepository.save(nueva);
 
@@ -870,6 +873,21 @@ public class SolicitudAprobacionService {
 
 
         log.debug("Cambios aplicados exitosamente");
+    }
+
+    /**
+     * El frontend envía las imágenes nuevas en base64; se guardan como archivo para no
+     * almacenar el contenido completo dentro de la tabla multimedia.
+     */
+    private String guardarSiEsBase64(String urlArchivo) {
+        if (!FileStorageService.isDataUrl(urlArchivo)) {
+            return urlArchivo;
+        }
+        try {
+            return fileStorageService.storeDataUrl(urlArchivo);
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo guardar la imagen del emprendimiento", e);
+        }
     }
 
     /**

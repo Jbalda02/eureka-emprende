@@ -38,9 +38,14 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/eurekaEmprende
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=postgres
-      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
-      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
       - GPT_KEY=${GPT_KEY}
+      # Almacenamiento local de archivos (RF-24)
+      - STORAGE_ROOT_DIR=/app/uploads
+      - STORAGE_PUBLIC_BASE_URL=${STORAGE_PUBLIC_BASE_URL:-http://localhost:8080}
+      - STORAGE_SIGNING_SECRET=${STORAGE_SIGNING_SECRET}
+    volumes:
+      # Volumen persistente: los archivos sobreviven a recrear el contenedor (riesgo R9)
+      - uploads_data:/app/uploads
     depends_on:
       postgres:
         # Espera a que la base este restaurada, no solo arrancada
@@ -51,3 +56,4 @@ services:
 
 volumes:
   postgres_data:
+  uploads_data:

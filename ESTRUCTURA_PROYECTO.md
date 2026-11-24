@@ -72,12 +72,12 @@ Carpeta principal del código fuente Java. Organizada por dominios y responsabil
 
 - **EurekaApplication.java**: Clase principal que arranca la aplicación Spring Boot.
 - **auth/**: Lógica de autenticación y autorización (servicios, controladores, DTOs, repositorios).
-- **config/**: Configuraciones globales (seguridad, Jackson, AWS, etc.).
+- **config/**: Configuraciones globales (seguridad, Jackson, OpenAPI, etc.).
 - **domain/**: Modelos de dominio, enums y entidades principales.
 - **entrepreneurship/**: Funcionalidad relacionada con emprendimientos (controladores, servicios, repositorios, mappers, etc.).
 - **exception/**: Manejo de excepciones personalizadas y globales.
 - **general/**: Funcionalidad general reutilizable en el proyecto.
-- **infrastructure/**: Integraciones con servicios externos (ej. almacenamiento, AWS S3).
+- **infrastructure/**: Integraciones con servicios externos (ej. almacenamiento local de archivos).
 - **notificacion/**: Lógica de notificaciones (servicios, DTOs, repositorios).
 - **security/**: Seguridad de la aplicación (JWT, filtros, configuración).
 - **shared/**: Utilidades y componentes compartidos entre módulos.

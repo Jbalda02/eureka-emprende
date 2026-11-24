@@ -23,8 +23,8 @@ public class MultimediaDTO {
     private Integer id;
 
     /**
-     * URL del archivo en S3
-     * Ejemplo: https://mi-bucket.s3.amazonaws.com/abc-123.jpg
+     * URL pública del archivo
+     * Ejemplo: http://localhost:8080/api/files/view/abc-123.jpg
      */
     private String urlArchivo;
 

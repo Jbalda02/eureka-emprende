@@ -20,6 +20,8 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 
 COPY --from=builder /app/target/*.jar app.jar
+# Imágenes de stock que la migración copia al volumen de archivos
+COPY assets ./assets
 
 EXPOSE 8080
 

@@ -68,6 +68,8 @@ public class WebSecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(req -> req
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // Add this line
+                        // Servido de archivos: los públicos son libres y los privados exigen firma válida
+                        .requestMatchers(HttpMethod.GET, "/api/files/view/**", "/api/files/signed/**").permitAll()
                         .requestMatchers("/v1/auth/login",
                                 "/v1/auth/register",
                                 "/api/public/**",
@@ -75,8 +77,6 @@ public class WebSecurityConfig {
                                 "/v1/categorias/{id}",
                                 "/v1/tipos-emprendimiento",
                                 "/v1/tipos-emprendimiento/{id}",
-                                "/v1/auth/test-bcrypt",
-                                "/v1/auth/rehash-password",
                                 "/v1/provincia",
                                 "/v1/ciudad",
                                 "/v1/ciudad/provincia/{id}",

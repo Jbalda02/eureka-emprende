@@ -57,7 +57,7 @@ public class CategoriaServiceImpl implements CategoriaService {
         Multimedia multimedia = null;
         if (dto.getArchivo() != null && !dto.getArchivo().isEmpty()) {
             try {
-                // Subir archivo a S3 y obtener URL permanente
+                // Subir archivo y obtener URL permanente
                 String urlArchivo = fileStorageService.uploadFile(dto.getArchivo());
 
                 // Crear entidad Multimedia
@@ -70,7 +70,7 @@ public class CategoriaServiceImpl implements CategoriaService {
             } catch (IOException e) {
                 throw new ResponseStatusException(
                         HttpStatus.INTERNAL_SERVER_ERROR,
-                        "Error al subir el archivo a S3: " + e.getMessage()
+                        "Error al subir el archivo: " + e.getMessage()
                 );
             }
         }
@@ -103,7 +103,7 @@ public class CategoriaServiceImpl implements CategoriaService {
         // Si viene un nuevo archivo, actualizar multimedia
         if (dto.getArchivo() != null && !dto.getArchivo().isEmpty()) {
             try {
-                // Si ya tenía multimedia, eliminar el archivo viejo de S3
+                // Si ya tenía multimedia, eliminar el archivo viejo
                 if (categoria.getMultimedia() != null) {
                     String oldUrl = categoria.getMultimedia().getUrlArchivo();
                     // Extraer el nombre del archivo de la URL
@@ -115,7 +115,7 @@ public class CategoriaServiceImpl implements CategoriaService {
                     multimediaRepository.delete(categoria.getMultimedia());
                 }
 
-                // Subir nuevo archivo a S3
+                // Subir nuevo archivo
                 String urlArchivo = fileStorageService.uploadFile(dto.getArchivo());
 
                 // Crear nueva multimedia
@@ -128,7 +128,7 @@ public class CategoriaServiceImpl implements CategoriaService {
             } catch (IOException e) {
                 throw new ResponseStatusException(
                         HttpStatus.INTERNAL_SERVER_ERROR,
-                        "Error al actualizar el archivo en S3: " + e.getMessage()
+                        "Error al actualizar el archivo: " + e.getMessage()
                 );
             }
         }
@@ -146,7 +146,7 @@ public class CategoriaServiceImpl implements CategoriaService {
                         "Categoría no encontrada con ID: " + id
                 ));
 
-        // Si tiene multimedia, eliminar archivo de S3
+        // Si tiene multimedia, eliminar el archivo
         if (categoria.getMultimedia() != null) {
             String url = categoria.getMultimedia().getUrlArchivo();
             String fileName = extractFileNameFromUrl(url);
@@ -156,7 +156,7 @@ public class CategoriaServiceImpl implements CategoriaService {
                     fileStorageService.deleteFile(fileName);
                 } catch (Exception e) {
                     // Log error pero no fallar la eliminación
-                    System.err.println("Error al eliminar archivo de S3: " + e.getMessage());
+                    System.err.println("Error al eliminar archivo: " + e.getMessage());
                 }
             }
             // Eliminar categoría
@@ -168,8 +168,8 @@ public class CategoriaServiceImpl implements CategoriaService {
     }
 
     /**
-     * Extraer nombre del archivo de la URL de S3
-     * Ejemplo: https://bucket.s3.region.amazonaws.com/abc-123.jpg -> abc-123.jpg
+     * Extraer nombre del archivo de su URL
+     * Ejemplo: http://localhost:8080/api/files/view/abc-123.jpg -> abc-123.jpg
      */
     private String extractFileNameFromUrl(String url) {
         if (url == null || url.isEmpty()) {

@@ -1,28 +1,32 @@
 package com.example.eureka.shared.storage;
 
+import com.example.eureka.shared.storage.port.StoragePort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.net.URL;
-import java.util.Date;
+import java.io.InputStream;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+/**
+ * Valida y nombra los archivos antes de delegar en el puerto de almacenamiento (RF-23).
+ */
 @Service
 @RequiredArgsConstructor
 public class FileStorageService {
 
-    private final S3Helper s3Helper;
+    private static final Pattern DATA_URL = Pattern.compile("^data:([a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+)(;[^,]*)?;base64,");
 
-    @Value("${aws.s3.bucket-name}")
-    private String bucketName;
-
-    @Value("${aws.region:us-east-2}")
-    private String region;
+    private final StoragePort storagePort;
 
     // Límites configurables
     @Value("${upload.max-file-size-mb:500}") // 500MB por defecto
@@ -32,17 +36,65 @@ public class FileStorageService {
      * Subir archivo y obtener URL pública permanente
      */
     public String uploadFile(MultipartFile file) throws IOException {
+        // Rechazar archivos vacíos (RNF-06)
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("El archivo está vacío");
+        }
+
+        String contentType = file.getContentType();
+        validate(contentType, file.getSize());
+
+        // Generar nombre único para el archivo
+        String fileName = generateFileName(file.getOriginalFilename());
+
+        try (InputStream content = file.getInputStream()) {
+            storagePort.store(fileName, content, file.getSize(), contentType);
+        }
+
+        return getPermanentUrl(fileName);
+    }
+
+    /**
+     * Guardar como archivo una imagen o video recibido en base64 ("data:image/jpeg;base64,...")
+     * y devolver su URL pública. El frontend envía así las imágenes nuevas al editar un emprendimiento.
+     */
+    public String storeDataUrl(String dataUrl) throws IOException {
+        Matcher matcher = DATA_URL.matcher(dataUrl == null ? "" : dataUrl);
+        if (!matcher.find()) {
+            throw new IllegalArgumentException("El contenido no es una imagen en base64 válida");
+        }
+        String contentType = matcher.group(1).toLowerCase();
+        byte[] content;
+        try {
+            content = Base64.getMimeDecoder().decode(dataUrl.substring(matcher.end()));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("El contenido base64 está dañado", e);
+        }
+        if (content.length == 0) {
+            throw new IllegalArgumentException("El archivo está vacío");
+        }
+        validate(contentType, content.length);
+
+        String fileName = UUID.randomUUID() + extensionFor(contentType);
+        storagePort.store(fileName, new ByteArrayInputStream(content), content.length, contentType);
+        return getPermanentUrl(fileName);
+    }
+
+    public static boolean isDataUrl(String url) {
+        return url != null && url.startsWith("data:");
+    }
+
+    private void validate(String contentType, long size) {
         // Validar tamaño
         long maxSizeBytes = maxFileSizeMB * 1024 * 1024;
-        if (file.getSize() > maxSizeBytes) {
+        if (size > maxSizeBytes) {
             throw new IllegalArgumentException(
                     "Archivo muy grande. Máximo permitido: " + maxFileSizeMB + "MB. " +
-                            "Tamaño del archivo: " + (file.getSize() / 1024 / 1024) + "MB"
+                            "Tamaño del archivo: " + (size / 1024 / 1024) + "MB"
             );
         }
 
         // Validar tipo de archivo
-        String contentType = file.getContentType();
         if (!isValidFileType(contentType)) {
             throw new IllegalArgumentException(
                     "Tipo de archivo no permitido. Solo se aceptan imágenes, videos y PDFs. " +
@@ -51,58 +103,35 @@ public class FileStorageService {
         }
 
         // Validar tamaño específico según tipo
-        validateFileSizeByType(file);
-
-        // Generar nombre único para el archivo
-        String fileName = generateFileName(file.getOriginalFilename());
-
-        // Convertir MultipartFile a File
-        File tempFile = convertMultipartToFile(file);
-
-        try {
-            // Subir archivo a S3
-            s3Helper.uploadFile(bucketName, fileName, tempFile);
-
-            // Retornar URL pública permanente
-            return getPermanentUrl(fileName);
-        } finally {
-            // Eliminar archivo temporal (siempre, incluso si hay error)
-            if (tempFile.exists()) {
-                tempFile.delete();
-            }
-        }
+        validateFileSizeByType(contentType, size);
     }
 
     /**
      * Obtener URL pública permanente (sin expiración)
-     * Requiere que el bucket tenga acceso público configurado
      */
     public String getPermanentUrl(String fileName) {
-        // URL pública estándar de S3 (permanente)
-        return String.format("https://%s.s3.%s.amazonaws.com/%s",
-                bucketName, region, fileName);
+        return storagePort.getPublicUrl(fileName);
     }
 
     /**
-     * Obtener URL prefirmada (para archivos privados)
+     * Obtener URL firmada de vigencia limitada (máximo 15 minutos, RNF-18)
      */
-    public String getPresignedUrl(String fileName, int expirationDays) {
-        Date expiration = new Date(System.currentTimeMillis() + expirationDays * 24 * 60 * 60 * 1000L);
-        URL url = s3Helper.generatePresignedUrl(
-                bucketName,
-                fileName,
-                "inline",
-                s3Helper.getContentType(fileName),
-                expiration
-        );
-        return url.toString();
+    public String getSignedUrl(String fileName, Duration ttl) {
+        return storagePort.getSignedUrl(fileName, ttl);
+    }
+
+    /**
+     * Obtener el contenido del archivo para servirlo
+     */
+    public Optional<Resource> loadFile(String fileName) {
+        return storagePort.load(fileName);
     }
 
     /**
      * Eliminar archivo
      */
     public void deleteFile(String fileName) {
-        s3Helper.deleteObjectFromBucket(bucketName, fileName);
+        storagePort.delete(fileName);
     }
 
     /**
@@ -119,20 +148,19 @@ public class FileStorageService {
     /**
      * Validar tamaño según tipo de archivo
      */
-    private void validateFileSizeByType(MultipartFile file) {
-        String contentType = file.getContentType();
-        long fileSizeMB = file.getSize() / 1024 / 1024;
+    private void validateFileSizeByType(String contentType, long size) {
+        long fileSizeMB = size / 1024 / 1024;
 
         if (contentType != null && contentType.startsWith("image/")) {
             // Imágenes: máximo 10MB
-            if (file.getSize() > 10 * 1024 * 1024) {
+            if (size > 10 * 1024 * 1024) {
                 throw new IllegalArgumentException(
                         "Imagen muy grande. Máximo 10MB. Tamaño actual: " + fileSizeMB + "MB"
                 );
             }
         } else if (contentType != null && contentType.startsWith("video/")) {
             // Videos: máximo definido en configuración
-            if (file.getSize() > maxFileSizeMB * 1024 * 1024) {
+            if (size > maxFileSizeMB * 1024 * 1024) {
                 throw new IllegalArgumentException(
                         "Video muy grande. Máximo " + maxFileSizeMB + "MB. Tamaño actual: " + fileSizeMB + "MB"
                 );
@@ -153,19 +181,14 @@ public class FileStorageService {
         return UUID.randomUUID().toString() + extension;
     }
 
-    /**
-     * Convertir MultipartFile a File
-     */
-    private File convertMultipartToFile(MultipartFile multipartFile) throws IOException {
-        // Usar nombre único para evitar conflictos
-        String uniqueFilename = UUID.randomUUID() + "_" + multipartFile.getOriginalFilename();
-        File file = new File(System.getProperty("java.io.tmpdir") + "/" + uniqueFilename);
-
-        try (FileOutputStream fos = new FileOutputStream(file)) {
-            fos.write(multipartFile.getBytes());
-        }
-
-        return file;
+    private static String extensionFor(String contentType) {
+        return switch (contentType) {
+            case "image/jpeg", "image/jpg" -> ".jpg";
+            case "image/svg+xml" -> ".svg";
+            case "video/quicktime" -> ".mov";
+            case "application/pdf" -> ".pdf";
+            default -> "." + contentType.substring(contentType.indexOf('/') + 1).replaceAll("[^a-z0-9]", "");
+        };
     }
 
     /**
