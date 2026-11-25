@@ -1,6 +1,10 @@
 package com.example.eureka.solicitudes.infrastructure.controller;
 
+import com.example.eureka.entrepreneurship.aplication.service.AccesoEmprendimientos;
 import com.example.eureka.entrepreneurship.infrastructure.dto.response.EmprendimientoDetallesDTO;
+import com.example.eureka.shared.exception.BusinessException;
+import com.example.eureka.shared.exception.CodigoError;
+import com.example.eureka.shared.exception.NoAutenticadoException;
 import com.example.eureka.solicitudes.infrastructure.dto.SolicitudAprobacionListadoDTO;
 import com.example.eureka.solicitudes.infrastructure.dto.SolicitudAprobacionDTO;
 import com.example.eureka.entrepreneurship.infrastructure.dto.shared.VistaEmprendedorDTO;
@@ -8,7 +12,6 @@ import com.example.eureka.solicitudes.application.service.SolicitudAprobacionSer
 import com.example.eureka.auth.domain.Usuarios;
 import com.example.eureka.shared.util.CustomUserDetails;
 import com.example.eureka.shared.util.PageResponseDTO;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
@@ -16,12 +19,18 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Solicitudes de aprobación de emprendimientos. Los errores usan el cuerpo uniforme de
+ * docs/api/errores.md: el mensaje está en {@code message}, ya no en {@code error}. Los endpoints
+ * /admin exigen el rol ADMINISTRADOR (RNF-03; antes bastaba cualquier sesión).
+ */
 @Slf4j
 @RestController
 @RequestMapping("/v1/solicitudes")
@@ -29,6 +38,7 @@ import java.util.Map;
 public class SolicitudAprobacionController {
 
     private final SolicitudAprobacionService solicitudService;
+    private final AccesoEmprendimientos accesoEmprendimientos;
 
     // ============= ENDPOINTS EMPRENDEDOR =============
 
@@ -39,7 +49,8 @@ public class SolicitudAprobacionController {
     public ResponseEntity<VistaEmprendedorDTO> obtenerMiVista(
             @PathVariable Integer id,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        Usuarios usr = userDetails.getUsuario();
+        // RNF-03: el dueño o un ADMINISTRADOR (el panel de solicitudes del administrador también la usa)
+        accesoEmprendimientos.exigirDuenoOAdmin(id, userDetails);
         log.info("Obteniendo vista para emprendimiento: {}", id);
         VistaEmprendedorDTO vista = solicitudService.obtenerVistaEmprendedor(id);
         return ResponseEntity.ok(vista);
@@ -53,24 +64,14 @@ public class SolicitudAprobacionController {
             @PathVariable Integer id,
             @RequestBody EmprendimientoDetallesDTO datosCompletos,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        Usuarios usuario = userDetails.getUsuario();
-
-        try {
-            log.info("Enviando solicitud de emprendimiento: {}", id);
-            var solicitud = solicitudService.crearSolicitud(id, datosCompletos, usuario);
-
-            return ResponseEntity.ok(Map.of(
-                    "mensaje", "Solicitud enviada correctamente",
-                    "solicitudId", solicitud.getId(),
-                    "estado", solicitud.getEstadoSolicitud()
-            ));
-        } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        } catch (Exception e) {
-            log.error("Error al enviar solicitud: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Error al procesar solicitud"));
-        }
+        accesoEmprendimientos.exigirDuenoOAdmin(id, userDetails);
+        log.info("Enviando solicitud de emprendimiento: {}", id);
+        var solicitud = solicitudService.crearSolicitud(id, datosCompletos, usuarioDe(userDetails));
+        return ResponseEntity.ok(Map.of(
+                "mensaje", "Solicitud enviada correctamente",
+                "solicitudId", solicitud.getId(),
+                "estado", solicitud.getEstadoSolicitud()
+        ));
     }
 
     /**
@@ -82,33 +83,20 @@ public class SolicitudAprobacionController {
             @PathVariable Integer id,
             @RequestBody EmprendimientoDetallesDTO datosPropuestos,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
+        accesoEmprendimientos.exigirDuenoOAdmin(id, userDetails);
+        log.info("Guardando propuesta para emprendimiento: {}", id);
+        var solicitud = solicitudService.guardarPropuesta(id, datosPropuestos, usuarioDe(userDetails));
 
-        Usuarios usuario = userDetails.getUsuario();
-
-        try {
-            log.info("Guardando propuesta para emprendimiento: {}", id);
-            var solicitud = solicitudService.guardarPropuesta(id, datosPropuestos, usuario);
-
-            SolicitudAprobacionDTO dto = SolicitudAprobacionDTO.builder()
-                    .id(solicitud.getId())
-                    .emprendimientoId(solicitud.getEmprendimiento().getId())
-                    .nombreEmprendimiento(solicitud.getEmprendimiento().getNombreComercial())
-                    .tipoSolicitud(solicitud.getTipoSolicitud())
-                    .estadoSolicitud(solicitud.getEstadoSolicitud())
-                    .fechaSolicitud(solicitud.getFechaSolicitud())
-                    .build();
-            return ResponseEntity.ok(dto);
-        } catch (IllegalStateException e) {
-            log.error("Error de estado al guardar propuesta: {}", e.getMessage());
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", e.getMessage()));
-        } catch (Exception e) {
-            log.error("Error al guardar propuesta: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Error al procesar la propuesta"));
-        }
+        SolicitudAprobacionDTO dto = SolicitudAprobacionDTO.builder()
+                .id(solicitud.getId())
+                .emprendimientoId(solicitud.getEmprendimiento().getId())
+                .nombreEmprendimiento(solicitud.getEmprendimiento().getNombreComercial())
+                .tipoSolicitud(solicitud.getTipoSolicitud())
+                .estadoSolicitud(solicitud.getEstadoSolicitud())
+                .fechaSolicitud(solicitud.getFechaSolicitud())
+                .build();
+        return ResponseEntity.ok(dto);
     }
-
 
     /**
      * Modificar y reenviar solicitud con observaciones
@@ -116,146 +104,113 @@ public class SolicitudAprobacionController {
     @PutMapping("/{solicitudId}/modificar-reenviar")
     public ResponseEntity<?> modificarYReenviar(
             @PathVariable Integer solicitudId,
-            @RequestBody EmprendimientoDetallesDTO  datosActualizados,
+            @RequestBody EmprendimientoDetallesDTO datosActualizados,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        Usuarios usuario = userDetails.getUsuario();
-        try {
-            log.info("Modificando solicitud: {}", solicitudId);
-            solicitudService.modificarYReenviar(solicitudId, datosActualizados, usuario);
-
-            return ResponseEntity.ok(Map.of(
-                    "mensaje", "Solicitud modificada y reenviada correctamente"
-            ));
-        } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        } catch (Exception e) {
-            log.error("Error al modificar solicitud: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Error al procesar solicitud"));
-        }
+        accesoEmprendimientos.exigirDuenoOAdminDeSolicitud(solicitudId, userDetails);
+        log.info("Modificando solicitud: {}", solicitudId);
+        solicitudService.modificarYReenviar(solicitudId, datosActualizados, usuarioDe(userDetails));
+        return ResponseEntity.ok(Map.of("mensaje", "Solicitud modificada y reenviada correctamente"));
     }
 
-// ============= ENDPOINTS ADMIN =============
+    // ============= ENDPOINTS ADMIN =============
 
     /**
      * Listar todas las solicitudes pendientes
      */
     @GetMapping("/admin/pendientes")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<PageResponseDTO<SolicitudAprobacionListadoDTO>> listarSolicitudesPendientes(
             @PageableDefault(size = 10, sort = "fechaSolicitud", direction = Sort.Direction.ASC)
             Pageable pageable
     ) {
         log.info("Listando solicitudes pendientes");
-        PageResponseDTO<SolicitudAprobacionListadoDTO> solicitudes =
-                solicitudService.listarPendientes(pageable);
-        return ResponseEntity.ok(solicitudes);
+        return ResponseEntity.ok(solicitudService.listarPendientes(pageable));
     }
 
     /**
      * Obtener detalle de solicitud con comparación
      */
     @GetMapping("/admin/{solicitudId}/detalle")
-    public ResponseEntity<Map<String, Object>> obtenerDetalleSolicitud(
-            @PathVariable Integer solicitudId) {
-
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public ResponseEntity<Map<String, Object>> obtenerDetalleSolicitud(@PathVariable Integer solicitudId) {
         log.info("Obteniendo detalle de solicitud: {}", solicitudId);
-        Map<String, Object> detalle = solicitudService.obtenerDetalleConComparacion(solicitudId);
-        return ResponseEntity.ok(detalle);
+        return ResponseEntity.ok(solicitudService.obtenerDetalleConComparacion(solicitudId));
     }
 
     /**
      * Obtener historial de una solicitud
      */
     @GetMapping("/admin/{solicitudId}/historial")
-    public ResponseEntity<List<Map<String, Object>>> obtenerHistorial(
-            @PathVariable Integer solicitudId) {
-
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public ResponseEntity<List<Map<String, Object>>> obtenerHistorial(@PathVariable Integer solicitudId) {
         log.info("Obteniendo historial de solicitud: {}", solicitudId);
-        List<Map<String, Object>> historial = solicitudService.obtenerHistorial(solicitudId);
-        return ResponseEntity.ok(historial);
+        return ResponseEntity.ok(solicitudService.obtenerHistorial(solicitudId));
     }
 
     /**
      * Aprobar solicitud
      */
     @PostMapping("/admin/{solicitudId}/aprobar")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<?> aprobarSolicitud(
             @PathVariable Integer solicitudId,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        Usuarios admin = userDetails.getUsuario();
-        try {
-            log.info("Aprobando solicitud: {}", solicitudId);
-            solicitudService.aprobarSolicitud(solicitudId, admin);
-
-            return ResponseEntity.ok(Map.of(
-                    "mensaje", "Solicitud aprobada correctamente",
-                    "solicitudId", solicitudId
-            ));
-        } catch (Exception e) {
-            log.error("Error al aprobar solicitud: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Error al aprobar solicitud: " + e.getMessage()));
-        }
+        log.info("Aprobando solicitud: {}", solicitudId);
+        solicitudService.aprobarSolicitud(solicitudId, usuarioDe(userDetails));
+        return ResponseEntity.ok(Map.of(
+                "mensaje", "Solicitud aprobada correctamente",
+                "solicitudId", solicitudId
+        ));
     }
 
     /**
      * Rechazar solicitud
      */
     @PostMapping("/admin/{solicitudId}/rechazar")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<?> rechazarSolicitud(
             @PathVariable Integer solicitudId,
             @RequestBody Map<String, String> body,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        Usuarios admin = userDetails.getUsuario();
-        String motivo = body.get("motivo");
+        String motivo = body == null ? null : body.get("motivo");
         if (motivo == null || motivo.isBlank()) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Debe proporcionar un motivo de rechazo"));
+            throw new BusinessException(HttpStatus.BAD_REQUEST, CodigoError.DATOS_INVALIDOS,
+                    "Debe proporcionar un motivo de rechazo");
         }
-
-        try {
-            log.info("Rechazando solicitud: {}", solicitudId);
-            solicitudService.rechazarSolicitud(solicitudId, motivo, admin);
-
-            return ResponseEntity.ok(Map.of(
-                    "mensaje", "Solicitud rechazada correctamente",
-                    "solicitudId", solicitudId
-            ));
-        } catch (Exception e) {
-            log.error("Error al rechazar solicitud: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Error al rechazar solicitud: " + e.getMessage()));
-        }
+        log.info("Rechazando solicitud: {}", solicitudId);
+        solicitudService.rechazarSolicitud(solicitudId, motivo, usuarioDe(userDetails));
+        return ResponseEntity.ok(Map.of(
+                "mensaje", "Solicitud rechazada correctamente",
+                "solicitudId", solicitudId
+        ));
     }
 
     /**
      * Enviar observaciones para modificación
      */
     @PostMapping("/admin/{solicitudId}/observaciones")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<?> enviarObservaciones(
             @PathVariable Integer solicitudId,
             @RequestBody Map<String, String> body,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        Usuarios admin = userDetails.getUsuario();
-
-        String observaciones = body.get("observaciones");
+        String observaciones = body == null ? null : body.get("observaciones");
         if (observaciones == null || observaciones.isBlank()) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Debe proporcionar observaciones"));
+            throw new BusinessException(HttpStatus.BAD_REQUEST, CodigoError.DATOS_INVALIDOS,
+                    "Debe proporcionar observaciones");
         }
+        log.info("Enviando observaciones para solicitud: {}", solicitudId);
+        solicitudService.enviarObservaciones(solicitudId, observaciones, usuarioDe(userDetails));
+        return ResponseEntity.ok(Map.of(
+                "mensaje", "Observaciones enviadas correctamente",
+                "solicitudId", solicitudId
+        ));
+    }
 
-        try {
-            log.info("Enviando observaciones para solicitud: {}", solicitudId);
-            solicitudService.enviarObservaciones(solicitudId, observaciones, admin);
-
-            return ResponseEntity.ok(Map.of(
-                    "mensaje", "Observaciones enviadas correctamente",
-                    "solicitudId", solicitudId
-            ));
-        } catch (Exception e) {
-            log.error("Error al enviar observaciones: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Error al enviar observaciones: " + e.getMessage()));
+    private static Usuarios usuarioDe(CustomUserDetails userDetails) {
+        if (userDetails == null || userDetails.getUsuario() == null) {
+            throw new NoAutenticadoException("Usuario no autenticado");
         }
+        return userDetails.getUsuario();
     }
 }

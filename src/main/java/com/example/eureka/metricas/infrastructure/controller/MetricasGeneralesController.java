@@ -8,6 +8,7 @@ import com.example.eureka.metricas.port.in.MetricasGeneralesService;
 import com.example.eureka.metricas.port.in.MetricasPreguntaService;
 import com.example.eureka.shared.util.PageResponseDTO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,8 +19,13 @@ import java.util.HashMap;
 import java.util.List;
 
 @Slf4j
+/**
+ * Rankings y métricas de TODOS los emprendimientos (panel del administrador): solo ADMINISTRADOR
+ * (RNF-03; antes cualquier sesión)
+ */
 @RestController
 @RequestMapping("/v1/metricas-generales")
+@PreAuthorize("hasRole('ADMINISTRADOR')")
 @RequiredArgsConstructor
 public class MetricasGeneralesController {
 

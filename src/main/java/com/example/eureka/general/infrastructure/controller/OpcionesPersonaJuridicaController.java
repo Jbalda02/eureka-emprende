@@ -1,5 +1,7 @@
 package com.example.eureka.general.infrastructure.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import com.example.eureka.general.infrastructure.dto.OpcionesPersonaJuridicaDTO;
 import com.example.eureka.general.port.in.OpcionesPersonaJuridicaService;
 import lombok.RequiredArgsConstructor;
@@ -23,16 +25,19 @@ public class OpcionesPersonaJuridicaController {
         return ResponseEntity.ok(opcionesPersonaJuridicaService.obtenerOpcionPersonaJuridicaPorId(id));
     }
 
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @PostMapping("/crear")
     public ResponseEntity<?> crearOpcionPersonaJuridica(@RequestBody OpcionesPersonaJuridicaDTO dto) {
         return ResponseEntity.ok(opcionesPersonaJuridicaService.crearOpcionPersonaJuridica(dto));
     }
 
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @PutMapping("/actualizar/{id}")
     public ResponseEntity<?> actualizarOpcionPersonaJuridica(@PathVariable Integer id, @RequestBody OpcionesPersonaJuridicaDTO dto) {
         return ResponseEntity.ok(opcionesPersonaJuridicaService.actualizarOpcionPersonaJuridica(id, dto));
     }
 
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @DeleteMapping("/eliminar/{id}")
     public ResponseEntity<?> eliminarOpcionPersonaJuridica(@PathVariable Integer id) {
         opcionesPersonaJuridicaService.eliminarOpcionPersonaJuridica(id);

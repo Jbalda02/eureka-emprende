@@ -1,6 +1,7 @@
 package com.example.eureka.auth.infrastructure.controller;
 
 import com.example.eureka.auth.aplication.services.AuthServiceImpl;
+import com.example.eureka.auth.domain.PoliticaContrasena;
 import com.example.eureka.auth.domain.Roles;
 import com.example.eureka.auth.domain.Usuarios;
 import com.example.eureka.auth.port.out.IUserRepository;
@@ -145,6 +146,26 @@ class RegistroPublicoTest {
         verify(usuarios, never()).save(any());
     }
 
+    /** La columna no admite nulos: antes el registro sin fecha de nacimiento fallaba con 500 */
+    @Test
+    void sinFechaDeNacimientoDevuelve400ConElCampoEnErrores() throws Exception {
+        registrar(cuerpo("ana@uees.edu.ec", "").replace("\"fechaNacimiento\":\"2001-05-10T00:00:00\",", ""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("DATOS_INVALIDOS"))
+                .andExpect(jsonPath("$.message").value("La fecha de nacimiento es obligatoria"))
+                .andExpect(jsonPath("$.errores[0].campo").value("fechaNacimiento"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("La fecha de nacimiento es obligatoria"));
+        verify(usuarios, never()).save(any());
+    }
+
+    @Test
+    void unErrorDeUnCampoAnidadoIndicaSuRutaCompleta() throws Exception {
+        registrar(cuerpo("ana@uees.edu.ec", "").replace("\"ciudad\":5,", ""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores[0].campo").value("emprendimiento.ciudad"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("La ciudad del emprendimiento es obligatoria"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"Otro", "", "M"})
     void unGeneroInvalidoDevuelve400(String genero) throws Exception {
@@ -166,13 +187,40 @@ class RegistroPublicoTest {
                 .andExpect(status().isCreated());
     }
 
+    /** Desde el Sprint 3 el registro usa PoliticaContrasena: el código es CONTRASENA_DEBIL (antes SOLICITUD_INVALIDA) */
     @Test
     void unaContrasenaDeMasDe72BytesDevuelve400() throws Exception {
-        registrar(cuerpo("ana@uees.edu.ec", "").replace("\"contrasena\":\"Clave2026\"",
-                "\"contrasena\":\"a1" + "ñ".repeat(36) + "\""))
+        registrar(conContrasena("a1" + "ñ".repeat(36)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("SOLICITUD_INVALIDA"));
+                .andExpect(jsonPath("$.codigo").value("CONTRASENA_DEBIL"))
+                .andExpect(jsonPath("$.message").value(PoliticaContrasena.MENSAJE_DEMASIADO_LARGA));
         verify(usuarios, never()).save(any());
+    }
+
+    /** Valores límite de la longitud: 7 caracteres se rechaza, 8 se acepta; 72 bytes se acepta */
+    @ParameterizedTest
+    @ValueSource(strings = {"Clave12", "abc123", "solo-letras", "12345678"})
+    void unaContrasenaQueNoCumpleLaPoliticaDevuelve400ContrasenaDebil(String contrasena) throws Exception {
+        registrar(conContrasena(contrasena))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("CONTRASENA_DEBIL"))
+                .andExpect(jsonPath("$.message").value(PoliticaContrasena.MENSAJE_DEBIL));
+        verify(usuarios, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Clave123", "ñandú12á"})
+    void unaContrasenaDeOchoCaracteresConLetraYNumeroSeAcepta(String contrasena) throws Exception {
+        registrar(conContrasena(contrasena)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void unaContrasenaDeExactamente72BytesSeAcepta() throws Exception {
+        registrar(conContrasena("a1" + "ñ".repeat(35))).andExpect(status().isCreated());
+    }
+
+    private static String conContrasena(String contrasena) {
+        return cuerpo("ana@uees.edu.ec", "").replace("\"contrasena\":\"Clave2026\"", "\"contrasena\":\"" + contrasena + "\"");
     }
 
     // ------------------------------------------------------------------ correo

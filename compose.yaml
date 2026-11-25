@@ -65,6 +65,8 @@ services:
       - MAIL_FROM=${MAIL_FROM:-no-reply@conectaemprende.local}
       # URL del frontend con la que se arman los enlaces de los correos
       - FRONTEND_BASE_URL=${FRONTEND_BASE_URL:-http://localhost:${FRONTEND_PORT:-4200}}
+      # Duracion maxima de la sesion desde el login, con renovaciones incluidas (RF-39)
+      - SESION_DURACION_MAXIMA=${SESION_DURACION_MAXIMA:-12h}
     volumes:
       # Volumen persistente: los archivos sobreviven a recrear el contenedor (riesgo R9)
       - uploads_data:/app/uploads

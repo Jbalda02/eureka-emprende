@@ -8,6 +8,7 @@ import com.example.eureka.autoevaluacion.port.out.IAutoevaluacionRepository;
 import com.example.eureka.autoevaluacion.port.in.AutoevaluacionService;
 import com.example.eureka.formulario.infrastructure.dto.response.OpcionRespuestaDTO;
 import com.example.eureka.formulario.port.in.OpcionRespuestaService;
+import com.example.eureka.shared.exception.AccesoDenegadoException;
 import com.example.eureka.shared.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,8 +29,15 @@ public class AutoevaluacionServiceImpl implements AutoevaluacionService {
 
 
     public Page<ListadoAutoevaluacionDTO> listarAutoevaluaciones(Pageable pageable) {
-        Page<Respuesta> page = valoracionRepository.findAllByEsAutoEvaluacionTrue(pageable);
+        return aListado(valoracionRepository.findAllByEsAutoEvaluacionTrue(pageable));
+    }
 
+    @Override
+    public Page<ListadoAutoevaluacionDTO> listarAutoevaluacionesDeUsuario(Integer idUsuario, Pageable pageable) {
+        return aListado(valoracionRepository.findAllByEsAutoEvaluacionTrueAndEmprendimientos_Usuarios_Id(idUsuario, pageable));
+    }
+
+    private Page<ListadoAutoevaluacionDTO> aListado(Page<Respuesta> page) {
         return page.map(r -> {
             if (r.getFormulario() == null) {
                 throw new BusinessException("La autoevaluación " + r.getId() + " no tiene formulario asociado");
@@ -65,13 +73,21 @@ public class AutoevaluacionServiceImpl implements AutoevaluacionService {
         });
     }
 
-    public Page<OpcionRespuestaDTO> obtenerDetalleAutoevaluacion(Long idAutoevaluacion, Pageable pageable) {
+    public Page<OpcionRespuestaDTO> obtenerDetalleAutoevaluacion(Long idAutoevaluacion, Integer idUsuario,
+                                                                 boolean esAdministrador, Pageable pageable) {
         if (idAutoevaluacion == null) {
             throw new BusinessException("El identificador de la autoevaluación es obligatorio");
         }
 
         Respuesta autoeval = valoracionRepository.findById(idAutoevaluacion.intValue())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Autoevaluación no encontrada"));
+
+        // RNF-03: el dueño del emprendimiento evaluado o un ADMINISTRADOR
+        Integer idDueno = autoeval.getEmprendimientos() == null || autoeval.getEmprendimientos().getUsuarios() == null
+                ? null : autoeval.getEmprendimientos().getUsuarios().getId();
+        if (!esAdministrador && (idUsuario == null || !idUsuario.equals(idDueno))) {
+            throw new AccesoDenegadoException("No tienes permiso para ver esta autoevaluación");
+        }
 
         return opcionRespuestaService.findAllByRespuesta(autoeval, pageable);
     }

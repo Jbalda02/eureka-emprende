@@ -16,6 +16,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import com.example.eureka.metricas.infrastructure.dto.MetricaEmprendimientoDTO;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -62,17 +65,27 @@ public class EmprendimientoMetricasServiceImpl implements EmprendimientoMetricas
     }
 
     @Override
-    public Page<EmprendimientoMetricas> getEmprendimientosVisualizacion(Pageable pageable) {
-        List<EmprendimientoMetricas> emprendimientoMetricas = emprendimientoMetricasRepository.findAll();
-        List<EmprendimientoMetricas> empFin = emprendimientoMetricas.stream().filter(item -> esNumerico(item.getValor())).collect(Collectors.toList());
+    @Transactional(readOnly = true)
+    public Page<MetricaEmprendimientoDTO> getEmprendimientosVisualizacion(Pageable pageable) {
+        List<MetricaEmprendimientoDTO> empFin = emprendimientoMetricasRepository.findAll().stream()
+                .filter(item -> esNumerico(item.getValor()))
+                .map(MetricaEmprendimientoDTO::de)
+                .collect(Collectors.toList());
         return  new PageImpl<>(empFin, pageable, empFin.size());
 
     }
 
     @Override
-    public List<EmprendimientoMetricas> getEmprendimientosFiltros(LocalDateTime fechaInicio, LocalDateTime fechaFin, Integer idEmprendimientos) {
+    @Transactional(readOnly = true)
+    public List<MetricaEmprendimientoDTO> getEmprendimientosFiltros(LocalDateTime fechaInicio, LocalDateTime fechaFin, Integer idEmprendimientos) {
         Emprendimientos emp = emprendimientosRepository.findByFechaCreacionIsBetweenAndId(fechaInicio, fechaFin, idEmprendimientos);
-        return emprendimientoMetricasRepository.findByEmprendimiento(emp);
+        if (emp == null) {
+            return List.of();
+        }
+        // Se mapea dentro de la transacción: las relaciones son perezosas
+        return emprendimientoMetricasRepository.findByEmprendimiento(emp).stream()
+                .map(MetricaEmprendimientoDTO::de)
+                .toList();
     }
 
 

@@ -92,3 +92,10 @@ no admiten transacción (por ejemplo `CREATE INDEX CONCURRENTLY`); si alguna vez
 |---|---|---|
 | 0 | Línea base: respaldo heredado de la versión 1 | RNF-10 |
 | 1 | `V1__crear_tokens_restablecimiento_contrasena.sql` | RF-36, RNF-08 |
+| 2 | `V2__agregar_foto_perfil_usuarios.sql` (3 columnas nulas en `usuarios`) | RF-01 |
+| 3 | `V3__crear_catalogos_perfil_emprendedor.sql` (sectores, etapas y objetivos, con valores iniciales) | RF-02 |
+| 4 | `V4__crear_perfiles_emprendedor.sql` | RF-02, RF-03 |
+| 5 | `V5__crear_consentimientos_ia.sql` (historial de solo inserción) | RF-38, RNF-16 |
+
+Las versiones 2 a 5 son solo aditivas (tablas nuevas y columnas que admiten nulos; no modifican ni
+borran datos existentes).

@@ -19,6 +19,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 
 @Slf4j
@@ -62,8 +63,8 @@ public class MultimediaServiceImpl implements MultimediaService {
             log.info("Imagen agregada exitosamente: {}", urlArchivo);
 
         } catch (IOException e) {
-            log.error("Error al subir archivo: {}", archivo.getOriginalFilename(), e);
-            throw new RuntimeException("Error al subir archivo: " + e.getMessage());
+            // Error de disco: 500 genérico; el detalle queda en el log (RNF-17)
+            throw new UncheckedIOException("Error al subir archivo", e);
         }
     }
 
@@ -115,9 +116,10 @@ public class MultimediaServiceImpl implements MultimediaService {
 
             log.info("Imagen eliminada exitosamente");
 
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
+            // Se relanza tal cual: el manejador global decide el código (antes se envolvía y salía 500)
             log.error("Error al eliminar imagen: {}", e.getMessage(), e);
-            throw new RuntimeException("Error al eliminar imagen: " + e.getMessage());
+            throw e;
         }
     }
 

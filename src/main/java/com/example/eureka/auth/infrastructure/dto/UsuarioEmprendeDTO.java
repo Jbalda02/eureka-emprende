@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.groups.ConvertGroup;
@@ -28,7 +29,10 @@ public class UsuarioEmprendeDTO {
     @NotBlank(message = "El apellido es obligatorio")
     @Size(max = 100, message = "El apellido no puede superar los 100 caracteres")
     private String apellido;
-    private LocalDateTime fechaNacimiento; //falta
+    /** La columna usuarios.fecha_nacimiento no admite nulos: sin ella el registro fallaba con 500 */
+    @NotNull(message = "La fecha de nacimiento es obligatoria")
+    @Past(message = "La fecha de nacimiento debe estar en el pasado")
+    private LocalDateTime fechaNacimiento;
     @NotBlank(message = "El género es obligatorio")
     @Pattern(regexp = "(?i)\\s*(masculino|femenino)\\s*", message = "El género debe ser Masculino o Femenino")
     private String genero;

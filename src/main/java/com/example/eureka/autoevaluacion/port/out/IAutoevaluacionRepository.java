@@ -13,4 +13,7 @@ public interface IAutoevaluacionRepository extends JpaRepository<Respuesta, Inte
 
     Page<Respuesta> findAllByEsAutoEvaluacionTrue(Pageable pageable);
 
+    /** Autoevaluaciones de los emprendimientos de un usuario (RNF-03: el dueño solo ve las suyas) */
+    Page<Respuesta> findAllByEsAutoEvaluacionTrueAndEmprendimientos_Usuarios_Id(Integer idUsuario, Pageable pageable);
+
 }

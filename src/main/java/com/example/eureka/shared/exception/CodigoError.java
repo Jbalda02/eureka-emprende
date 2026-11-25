@@ -34,6 +34,14 @@ public final class CodigoError {
     public static final String SERVICIO_NO_DISPONIBLE = "SERVICIO_NO_DISPONIBLE";
     /** 500: error inesperado */
     public static final String ERROR_INTERNO = "ERROR_INTERNO";
+    /** 400: la contraseña no cumple la política (registro y recuperación) */
+    public static final String CONTRASENA_DEBIL = "CONTRASENA_DEBIL";
+    /** 403: función de IA sin consentimiento vigente del dueño de los datos (RF-38, RNF-16) */
+    public static final String CONSENTIMIENTO_REQUERIDO = "CONSENTIMIENTO_REQUERIDO";
+    /** 409: se respondió a una versión del consentimiento que ya no es la actual */
+    public static final String CONSENTIMIENTO_VERSION_DESACTUALIZADA = "CONSENTIMIENTO_VERSION_DESACTUALIZADA";
+    /** 403: la sesión alcanzó su duración máxima y no se puede renovar (RF-39) */
+    public static final String SESION_NO_RENOVABLE = "SESION_NO_RENOVABLE";
 
     private CodigoError() {
     }

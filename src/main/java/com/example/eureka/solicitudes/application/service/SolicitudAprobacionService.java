@@ -19,6 +19,7 @@ import com.example.eureka.metricas.domain.MetricasBasicas;
 import com.example.eureka.shared.enums.EstadoEmprendimiento;
 import com.example.eureka.general.infrastructure.dto.CategoriasDTO;
 import com.example.eureka.notificacion.port.in.NotificacionService;
+import com.example.eureka.shared.exception.BusinessException;
 import com.example.eureka.shared.storage.FileStorageService;
 import com.example.eureka.shared.util.PageResponseDTO;
 import com.example.eureka.solicitudes.domain.model.HistorialRevision;
@@ -213,7 +214,7 @@ public class SolicitudAprobacionService {
                 .findSolicitudActivaByEmprendimientoId(emprendimientoId);
 
         if (solicitudExistente.isPresent()) {
-            throw new IllegalStateException("Ya existe una solicitud activa para este emprendimiento");
+            throw new BusinessException("Ya existe una solicitud activa para este emprendimiento");
         }
 
         // Determinar tipo de solicitud
@@ -229,7 +230,7 @@ public class SolicitudAprobacionService {
             // Capturar estado original para comparación
             datosOriginales = capturarEstadoCompleto(emprendimientoId);
         } else {
-            throw new IllegalStateException("El emprendimiento debe estar en estado PENDIENTE_APROBACION o PUBLICADO");
+            throw new BusinessException("El emprendimiento debe estar en estado PENDIENTE_APROBACION o PUBLICADO");
         }
 
         // Crear solicitud
@@ -291,7 +292,7 @@ public class SolicitudAprobacionService {
 
         // Solo permitir sobre PUBLICADO (actualización)
         if (!EstadoEmprendimiento.PUBLICADO.name().equals(emprendimiento.getEstadoEmprendimiento())) {
-            throw new IllegalStateException("Solo se pueden proponer cambios sobre emprendimientos PUBLICADOS");
+            throw new BusinessException("Solo se pueden proponer cambios sobre emprendimientos PUBLICADOS");
         }
 
         // Buscar solicitud activa (PENDIENTE o EN_REVISION, según tu query)
@@ -314,7 +315,7 @@ public class SolicitudAprobacionService {
         }
 
         // Si está APROBADO o RECHAZADO, no debería haber sido devuelto como "activa"
-        throw new IllegalStateException("No se puede modificar una solicitud en estado " + solicitud.getEstadoSolicitud());
+        throw new BusinessException("No se puede modificar una solicitud en estado " + solicitud.getEstadoSolicitud());
     }
 
 
@@ -413,9 +414,11 @@ public class SolicitudAprobacionService {
 
             log.info("Solicitud aprobada exitosamente");
 
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
+            // Se relanza tal cual (404 de una ciudad inexistente, 400 de negocio...); antes se envolvía y
+            // salía siempre 500 con el mensaje interno
             log.error("Error al aprobar solicitud: {}", e.getMessage(), e);
-            throw new RuntimeException("Error al aplicar cambios: " + e.getMessage());
+            throw e;
         }
     }
 
@@ -518,7 +521,7 @@ public class SolicitudAprobacionService {
                 .orElseThrow(() -> new EntityNotFoundException("Solicitud no encontrada"));
 
         if (solicitud.getEstadoSolicitud() != SolicitudAprobacion.EstadoSolicitud.EN_REVISION) {
-            throw new IllegalStateException("La solicitud no está en revisión");
+            throw new BusinessException("La solicitud no está en revisión");
         }
 
         try {
@@ -546,9 +549,9 @@ public class SolicitudAprobacionService {
 
             log.info("Solicitud modificada y reenviada exitosamente");
 
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("Error al modificar solicitud: {}", e.getMessage(), e);
-            throw new RuntimeException("Error al actualizar datos: " + e.getMessage());
+            throw e;
         }
     }
 

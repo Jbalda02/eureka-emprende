@@ -2,6 +2,7 @@ package com.example.eureka.metricas.port.in;
 
 import com.example.eureka.entrepreneurship.domain.model.EmprendimientoMetricas;
 import com.example.eureka.metricas.infrastructure.dto.EmprendimientoMetricaDTO;
+import com.example.eureka.metricas.infrastructure.dto.MetricaEmprendimientoDTO;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -15,7 +16,8 @@ public interface EmprendimientoMetricasService {
     EmprendimientoMetricas findById(Long id);
     List<EmprendimientoMetricas> findAll();
     void delete(Long id);
-    Page<EmprendimientoMetricas> getEmprendimientosVisualizacion(Pageable pageable);
-    List<EmprendimientoMetricas> getEmprendimientosFiltros(LocalDateTime fechaInicio, LocalDateTime fechaFin, Integer idEmprendimientos);
+    Page<MetricaEmprendimientoDTO> getEmprendimientosVisualizacion(Pageable pageable);
+    /** Métricas del emprendimiento si se creó entre las fechas; lista vacía si no */
+    List<MetricaEmprendimientoDTO> getEmprendimientosFiltros(LocalDateTime fechaInicio, LocalDateTime fechaFin, Integer idEmprendimientos);
 
 }

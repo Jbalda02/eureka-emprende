@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @Slf4j
@@ -22,7 +23,9 @@ public class RoadmapController {
     private final RoadmapService  roadmapService;
     private final RoadmapMapper roadmapMapper;
 
+    /** Todos los roadmaps: solo ADMINISTRADOR (RNF-03) */
     @GetMapping
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<Page<Roadmap>> findAll(@org.springdoc.core.annotations.ParameterObject Pageable pageable) {
         return ResponseEntity.ok(roadmapService.findAll(pageable));
     }
@@ -35,6 +38,7 @@ public class RoadmapController {
     }
 
 
+    /** Dueño del emprendimiento o ADMINISTRADOR; exige el consentimiento de IA del dueño (RF-38) */
     @PostMapping("/save")
     public ResponseEntity<RoadmapResponseDTO> save(@RequestBody RoadmapDTO roadmap) {
         Roadmap rm = roadmapService.save(roadmap);

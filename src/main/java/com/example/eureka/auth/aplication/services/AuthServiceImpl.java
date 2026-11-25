@@ -2,6 +2,8 @@ package com.example.eureka.auth.aplication.services;
 
 import com.example.eureka.auth.domain.PoliticaContrasena;
 import com.example.eureka.shared.exception.BusinessException;
+import com.example.eureka.shared.exception.CodigoError;
+import org.springframework.http.HttpStatus;
 import com.example.eureka.auth.infrastructure.dto.UsuarioEmprendeDTO;
 import com.example.eureka.auth.port.out.IUserRepository;
 import com.example.eureka.auth.port.in.AuthService;
@@ -20,7 +22,6 @@ import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 
 @Slf4j
@@ -46,15 +47,16 @@ public class AuthServiceImpl implements AuthService {
     public Usuarios createUser(@Valid UsuarioEmprendeDTO usuario) {
         String correo = usuario.getCorreo() == null ? null : usuario.getCorreo().trim();
 
+        // Misma política que la recuperación de contraseña (RF-03, T3.6): al menos 8 caracteres, una letra y
+        // un número, y como máximo 72 bytes (lo que pase de ahí BCrypt lo ignora)
+        PoliticaContrasena.incumplimiento(usuario.getContrasena()).ifPresent(motivo -> {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, CodigoError.CONTRASENA_DEBIL, motivo);
+        });
+
         // Validar correo duplicado (sin distinguir mayúsculas: Ana@x y ana@x son la misma cuenta)
         Usuarios existingUser = userRepository.findByCorreo(correo);
         if (existingUser != null) {
             throw new BusinessException("El correo " + correo + " ya está en uso");
-        }
-
-        // BCrypt ignora lo que pase de 72 bytes: se rechaza en lugar de guardarla incompleta
-        if (usuario.getContrasena().getBytes(StandardCharsets.UTF_8).length > PoliticaContrasena.BYTES_MAXIMOS) {
-            throw new BusinessException(PoliticaContrasena.MENSAJE_DEMASIADO_LARGA);
         }
 
         Roles rol = rolesRepository.findByNombre(ROL_REGISTRO_PUBLICO)

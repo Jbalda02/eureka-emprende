@@ -11,6 +11,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -21,6 +23,15 @@ import java.util.function.Function;
 public class JwtTokenUtil {
 
     private final long JWT_TOKEN_VALIDITY = 5 * 60 * 60 * 1000; // 5 horas
+
+    /** Vigencia de cada token, también del renovado (RF-39) */
+    public static final Duration VIGENCIA = Duration.ofHours(5);
+
+    /**
+     * Momento del login original (segundos desde 1970). Se conserva en cada renovación para acotar la
+     * duración máxima de la sesión (RF-39)
+     */
+    public static final String CLAIM_INICIO_SESION = "inicio_sesion";
 
     @Value("${jwt.secret}")
     private String secret;
@@ -33,7 +44,39 @@ public class JwtTokenUtil {
         Map<String, Object> claims = new HashMap<>();
         claims.put("username", userDetails.getUsername());
         claims.put("rol", userDetails.getAuthorities());
+        claims.put(CLAIM_INICIO_SESION, System.currentTimeMillis() / 1000);
         return doGenerateToken(claims, userDetails.getUsername());
+    }
+
+    /**
+     * Token renovado (RF-39): conserva el inicio de sesión original y vence en {@code expiracion}
+     */
+    public String generarTokenRenovado(UserDetails userDetails, Instant inicioSesion, Instant emision,
+                                       Instant expiracion) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("username", userDetails.getUsername());
+        claims.put("rol", userDetails.getAuthorities());
+        claims.put(CLAIM_INICIO_SESION, inicioSesion.getEpochSecond());
+        return Jwts.builder()
+                .claims(claims)
+                .subject(userDetails.getUsername())
+                .issuedAt(Date.from(emision))
+                .expiration(Date.from(expiracion))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
+    /**
+     * Inicio de la sesión: el claim {@link #CLAIM_INICIO_SESION} o, en los tokens emitidos antes de que
+     * existiera, su fecha de emisión (iat)
+     */
+    public Instant getInicioSesion(String token) {
+        Claims claims = getAllClaimsFromToken(token);
+        Object inicio = claims.get(CLAIM_INICIO_SESION);
+        if (inicio instanceof Number segundos) {
+            return Instant.ofEpochSecond(segundos.longValue());
+        }
+        return claims.getIssuedAt() == null ? null : claims.getIssuedAt().toInstant();
     }
 
     private String doGenerateToken(Map<String, Object> claims, String username) {

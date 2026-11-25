@@ -1,5 +1,7 @@
 package com.example.eureka.general.infrastructure.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import com.example.eureka.general.infrastructure.dto.OpcionesParticipacionComunidadDTO;
 import com.example.eureka.general.port.in.OpcionesParticipacionComunidadService;
 import lombok.RequiredArgsConstructor;
@@ -24,16 +26,19 @@ public class OpcionesParticipacionComunidadController {
         return service.obtenerPorId(id);
     }
 
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @PostMapping("/crear")
     public OpcionesParticipacionComunidadDTO guardar(@RequestBody OpcionesParticipacionComunidadDTO dto) {
         return service.guardar(dto);
     }
 
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @PutMapping("/actualizar/{id}")
     public OpcionesParticipacionComunidadDTO actualizar(@PathVariable Integer id, @RequestBody OpcionesParticipacionComunidadDTO dto) {
         return service.actualizar(id, dto);
     }
 
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @DeleteMapping("/eliminar/{id}")
     public void eliminar(@PathVariable Integer id) {
         service.eliminar(id);

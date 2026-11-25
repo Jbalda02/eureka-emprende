@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
@@ -54,4 +55,20 @@ public class Usuarios {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "rol", nullable = false)
     private Roles rol;
+
+    /**
+     * Claves en el almacenamiento de la foto de perfil y su miniatura (RF-01, V2). Nunca se serializan:
+     * el cliente recibe URLs firmadas de vigencia limitada (RNF-17, RNF-18)
+     */
+    @JsonIgnore
+    @Column(name = "foto_perfil")
+    private String fotoPerfil;
+
+    @JsonIgnore
+    @Column(name = "foto_miniatura")
+    private String fotoMiniatura;
+
+    @JsonIgnore
+    @Column(name = "fecha_actualizacion_foto")
+    private Instant fechaActualizacionFoto;
 }

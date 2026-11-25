@@ -8,8 +8,12 @@ import com.example.eureka.entrepreneurship.infrastructure.dto.response.Emprendim
 import com.example.eureka.entrepreneurship.infrastructure.dto.shared.EmprendimientoPorCategoriaDTO;
 import com.example.eureka.entrepreneurship.infrastructure.dto.request.EmprendimientoRequestDTO;
 import com.example.eureka.entrepreneurship.infrastructure.dto.shared.EmprendimientoResponseDTO;
+import com.example.eureka.entrepreneurship.aplication.service.AccesoEmprendimientos;
 import com.example.eureka.entrepreneurship.port.in.EmprendimientoService;
 import com.example.eureka.solicitudes.domain.model.SolicitudAprobacion;
+import com.example.eureka.shared.exception.BusinessException;
+import com.example.eureka.shared.exception.CodigoError;
+import com.example.eureka.shared.exception.NoAutenticadoException;
 import com.example.eureka.shared.util.CustomUserDetails;
 import com.example.eureka.shared.util.PageResponseDTO;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -44,27 +48,27 @@ public class EmprendimientoController {
     private final EmprendimientoService emprendimientoService;
     private final UsuariosServiceImpl usuariosServiceImpl;
     private final ObjectMapper objectMapper;
+    private final AccesoEmprendimientos accesoEmprendimientos;
 
     /**
-     * Obtener emprendimiento por ID ()
+     * Obtener emprendimiento completo por ID (incluye datos del representante): solo el dueño o un
+     * ADMINISTRADOR (RNF-03). La vista pública es GET /{id}/publico
      */
     @GetMapping("/{id}")
-    public ResponseEntity<?> obtenerEmprendimientoXid(@PathVariable Integer id) {
-        try {
-            EmprendimientoResponseDTO emprendimiento = emprendimientoService
-                    .obtenerEmprendimientoCompletoPorId(id);
-
-
-            return ResponseEntity.ok(emprendimiento);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(Map.of("error", "Emprendimiento no encontrado"));
-        }
+    public ResponseEntity<?> obtenerEmprendimientoXid(@PathVariable Integer id,
+                                                      @AuthenticationPrincipal CustomUserDetails userDetails) {
+        accesoEmprendimientos.exigirDuenoOAdmin(id, userDetails);
+        EmprendimientoResponseDTO emprendimiento = emprendimientoService.obtenerEmprendimientoCompletoPorId(id);
+        return ResponseEntity.ok(emprendimiento);
     }
 
     @GetMapping("{id}/publico")
-    public ResponseEntity<EmprendimientoPublicoDTO> obtenerEmprendimientoPublico(@PathVariable Integer id) {
-        EmprendimientoPublicoDTO dto = emprendimientoService.obtenerEmprendimientoPublicoPorId(id);
+    public ResponseEntity<EmprendimientoPublicoDTO> obtenerEmprendimientoPublico(@PathVariable Integer id,
+                                                                                @AuthenticationPrincipal CustomUserDetails userDetails) {
+        // Público (sin sesión). Si llega con sesión, el dueño o un administrador también ven los no publicados
+        Integer idSolicitante = userDetails == null || userDetails.getUsuario() == null ? null : userDetails.getUsuario().getId();
+        EmprendimientoPublicoDTO dto = emprendimientoService.obtenerEmprendimientoPublicoPorId(id, idSolicitante,
+                AccesoEmprendimientos.esAdministrador(userDetails));
         return ResponseEntity.ok(dto);
     }
     /**
@@ -72,25 +76,13 @@ public class EmprendimientoController {
      */
     @GetMapping("/lista")
     public ResponseEntity<?> obtenerListaDeEmprendimientos(Authentication authentication) {
-        try {
-            // Validar autenticación
-            if (authentication == null || authentication.getName() == null) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(Map.of("error", "Usuario no autenticado"));
-            }
-
-            // Obtener usuario desde el token
-            String email = authentication.getName();
-            Usuarios usuario = usuariosServiceImpl.findByEmail(email);
-
-            List<EmprendimientoListaPublicoDTO> emprendimientos =
-                    emprendimientoService.obtenesListaDeEmprendimientos(usuario);
-            return ResponseEntity.ok(emprendimientos);
-        } catch (Exception e) {
-            log.error("Error al obtener lista de emprendimientos: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", e.getMessage()));
+        if (authentication == null || authentication.getName() == null) {
+            throw new NoAutenticadoException("Usuario no autenticado");
         }
+        Usuarios usuario = usuariosServiceImpl.findByEmail(authentication.getName());
+        List<EmprendimientoListaPublicoDTO> emprendimientos =
+                emprendimientoService.obtenesListaDeEmprendimientos(usuario);
+        return ResponseEntity.ok(emprendimientos);
     }
 
     /**
@@ -115,15 +107,8 @@ public class EmprendimientoController {
      */
     @GetMapping("/categoria/{categoriaId}")
     public ResponseEntity<?> obtenerPorCategoria(@PathVariable Integer categoriaId) {
-        try {
-            EmprendimientoPorCategoriaDTO resultado = emprendimientoService
-                    .obtenerEmprendimientosPorCategoria(categoriaId);
-            return ResponseEntity.ok(resultado);
-        } catch (Exception e) {
-            log.error("Error al obtener emprendimientos por categoría: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", e.getMessage()));
-        }
+        EmprendimientoPorCategoriaDTO resultado = emprendimientoService.obtenerEmprendimientosPorCategoria(categoriaId);
+        return ResponseEntity.ok(resultado);
     }
 
     /**
@@ -160,24 +145,27 @@ public class EmprendimientoController {
                             )
                     )
             )
-            @RequestPart(value = "imagenes", required = false) List<MultipartFile> imagenes)
-            throws JsonProcessingException {
+            @RequestPart(value = "imagenes", required = false) List<MultipartFile> imagenes,
+            @AuthenticationPrincipal CustomUserDetails userDetails)
+            throws Exception {
 
-        EmprendimientoRequestDTO request =
-                objectMapper.readValue(data, EmprendimientoRequestDTO.class);
-        try {
-            request.setImagenes(imagenes);
-            Integer id = emprendimientoService.estructuraEmprendimiento(request);
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(Map.of(
-                            "mensaje", "Emprendimiento creado exitosamente",
-                            "id", id
-                    ));
-        } catch (Exception e) {
-            log.error("Error al crear emprendimiento: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", e.getMessage()));
+        // RNF-03: el dueño es siempre el usuario autenticado (se exige ANTES de leer el cuerpo: sin sesión, 401).
+        // El usuarioId del cuerpo se ignora (el frontend envía el suyo); antes se confiaba en él y cualquiera
+        // creaba emprendimientos a nombre de otro
+        Integer idAutenticado = AccesoEmprendimientos.idDe(userDetails);
+        EmprendimientoRequestDTO request = leerData(data);
+        if (request.getUsuarioId() != null && !request.getUsuarioId().equals(idAutenticado)) {
+            log.warn("modulo=emprendimientos operacion=crear resultado=usuario_solicitado_ignorado userId={} usuarioIdSolicitado={}",
+                    idAutenticado, request.getUsuarioId());
         }
+        request.setUsuarioId(idAutenticado);
+        request.setImagenes(imagenes);
+        Integer id = emprendimientoService.estructuraEmprendimiento(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(Map.of(
+                        "mensaje", "Emprendimiento creado exitosamente",
+                        "id", id
+                ));
     }
 
     /**
@@ -215,26 +203,20 @@ public class EmprendimientoController {
                             )
                     )
             )
-            @RequestPart(value = "imagenes", required = false) List<MultipartFile> imagenes)
-            throws JsonProcessingException {
-        EmprendimientoRequestDTO request =
-                objectMapper.readValue(data, EmprendimientoRequestDTO.class);
-        try {
-            if(null != imagenes){
-                request.setImagenes(imagenes);
-            }
-
-            EmprendimientoResponseDTO actualizado = emprendimientoService
-                    .actualizarEmprendimiento(id, request);
-            return ResponseEntity.ok(Map.of(
-                    "mensaje", "Emprendimiento actualizado exitosamente",
-                    "emprendimiento", actualizado
-            ));
-        } catch (Exception e) {
-            log.error("Error al actualizar emprendimiento: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", e.getMessage()));
+            @RequestPart(value = "imagenes", required = false) List<MultipartFile> imagenes,
+            @AuthenticationPrincipal CustomUserDetails userDetails)
+            throws Exception {
+        // RNF-03: solo el dueño o un ADMINISTRADOR (antes, cualquier sesión editaba cualquier emprendimiento)
+        accesoEmprendimientos.exigirDuenoOAdmin(id, userDetails);
+        EmprendimientoRequestDTO request = leerData(data);
+        if (null != imagenes) {
+            request.setImagenes(imagenes);
         }
+        EmprendimientoResponseDTO actualizado = emprendimientoService.actualizarEmprendimiento(id, request);
+        return ResponseEntity.ok(Map.of(
+                "mensaje", "Emprendimiento actualizado exitosamente",
+                "emprendimiento", actualizado
+        ));
     }
 
 
@@ -245,19 +227,13 @@ public class EmprendimientoController {
     public ResponseEntity<?> enviarParaAprobacion(
             @PathVariable Integer id,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        Usuarios usuario = userDetails.getUsuario();
-        try {
-            SolicitudAprobacion solicitud = emprendimientoService.enviarParaAprobacion(id, usuario);
-            return ResponseEntity.ok(Map.of(
-                    "mensaje", "Emprendimiento enviado para aprobación",
-                    "solicitudId", solicitud.getId(),
-                    "estado", solicitud.getEstadoSolicitud()
-            ));
-        } catch (Exception e) {
-            log.error("Error al enviar para aprobación: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", e.getMessage()));
-        }
+        accesoEmprendimientos.exigirDuenoOAdmin(id, userDetails);
+        SolicitudAprobacion solicitud = emprendimientoService.enviarParaAprobacion(id, usuarioDe(userDetails));
+        return ResponseEntity.ok(Map.of(
+                "mensaje", "Emprendimiento enviado para aprobación",
+                "solicitudId", solicitud.getId(),
+                "estado", solicitud.getEstadoSolicitud()
+        ));
     }
 
 
@@ -273,5 +249,25 @@ public class EmprendimientoController {
     public ResponseEntity<?> eliminarEmprendimiento(@PathVariable Integer id) throws Exception {
         emprendimientoService.inactivarEmprendimiento(id);
         return ResponseEntity.ok().build();
+    }
+
+    /**
+     * La parte "data" del multipart es JSON en texto: si está mal formada responde 400 DATOS_INVALIDOS
+     * (antes, 500)
+     */
+    private EmprendimientoRequestDTO leerData(String data) {
+        try {
+            return objectMapper.readValue(data, EmprendimientoRequestDTO.class);
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, CodigoError.DATOS_INVALIDOS,
+                    "La parte 'data' no es un JSON válido");
+        }
+    }
+
+    private static Usuarios usuarioDe(CustomUserDetails userDetails) {
+        if (userDetails == null || userDetails.getUsuario() == null) {
+            throw new NoAutenticadoException("Usuario no autenticado");
+        }
+        return userDetails.getUsuario();
     }
 }

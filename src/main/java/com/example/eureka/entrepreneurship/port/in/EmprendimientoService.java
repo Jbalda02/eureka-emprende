@@ -40,7 +40,11 @@ public interface EmprendimientoService {
 
     EmprendimientoResponseDTO obtenerEmprendimientoCompletoPorId(Integer id);
 
-    EmprendimientoPublicoDTO obtenerEmprendimientoPublicoPorId(Integer id);
+    /**
+     * Ficha pública: solo de emprendimientos PUBLICADOS (404 si no), salvo para su dueño o un
+     * ADMINISTRADOR. {@code idSolicitante} es null para un visitante sin sesión
+     */
+    EmprendimientoPublicoDTO obtenerEmprendimientoPublicoPorId(Integer id, Integer idSolicitante, boolean esAdministrador);
 
 
     EmprendimientoResponseDTO actualizarEmprendimiento(Integer id, EmprendimientoRequestDTO emprendimientoRequestDTO) throws Exception;

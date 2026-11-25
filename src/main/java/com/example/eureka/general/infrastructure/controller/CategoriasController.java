@@ -1,5 +1,7 @@
 package com.example.eureka.general.infrastructure.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import com.example.eureka.general.infrastructure.dto.CategoriaRequestDTO;
 import com.example.eureka.general.infrastructure.dto.CategoriasDTO;
 import com.example.eureka.general.port.in.CategoriaService;
@@ -28,18 +30,21 @@ public class CategoriasController {
         return ResponseEntity.ok(categoria);
     }
 
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @PostMapping(value = "/crear", consumes = "multipart/form-data")
     public ResponseEntity<?> crearCategoria(@ModelAttribute CategoriaRequestDTO categoriasDTO) {
         CategoriasDTO dto = categoriaService.crearCategoria(categoriasDTO);
         return ResponseEntity.ok(dto);
     }
 
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @PutMapping(value = "/actualizar/{id}", consumes = "multipart/form-data")
     public ResponseEntity<?> actualizarCategoria(@PathVariable Integer id, @ModelAttribute CategoriaRequestDTO categoriasDTO) {
         categoriaService.actualizarCategoaria(id, categoriasDTO);
         return ResponseEntity.ok().build();
     }
 
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @DeleteMapping("/eliminar/{id}")
     public ResponseEntity<?> eliminarCategoria(@PathVariable Integer id) {
         categoriaService.eliminarCategoria(id);

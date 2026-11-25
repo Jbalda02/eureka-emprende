@@ -32,4 +32,11 @@ public class EmprendimientoPublicoDTO {
     private List<EmprendimientoDescripcionDTO> descripciones;
     private List<EmprendimientoPresenciaDigitalDTO> presenciasDigitales;
     private List<MultimediaListadoDTO> multimedia;
+
+    /**
+     * Foto del emprendedor (RF-01): URLs firmadas que vencen en 15 minutos (RNF-18). Solo con valor si el
+     * emprendimiento está PUBLICADO y el dueño tiene foto
+     */
+    private String fotoEmprendedorUrl;
+    private String fotoEmprendedorMiniaturaUrl;
 }

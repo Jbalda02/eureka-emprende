@@ -1,5 +1,8 @@
 package com.example.eureka.entrepreneurship.aplication.service;
 
+import com.example.eureka.perfil.infrastructure.dto.response.FotoPerfilDTO;
+import com.example.eureka.perfil.port.in.FotoPerfilService;
+
 import com.example.eureka.shared.exception.NoAutenticadoException;
 import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.auth.domain.Usuarios;
@@ -64,6 +67,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
     private final MultimediaService multimediaService;
     private final MetricasEmprendimientoService metricasEmprendimientoService;
     private final IDescripcionesRepository descripcionesRepository;
+    private final FotoPerfilService fotoPerfilService;
 
 
     @Override
@@ -486,10 +490,19 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
     }
 
     @Override
-    public EmprendimientoPublicoDTO obtenerEmprendimientoPublicoPorId(Integer id) {
+    public EmprendimientoPublicoDTO obtenerEmprendimientoPublicoPorId(Integer id, Integer idSolicitante,
+                                                                      boolean esAdministrador) {
         Emprendimientos e = emprendimientosRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "Emprendimiento no encontrado con id: " + id));
+
+        // RNF-17: la ficha pública solo existe para emprendimientos PUBLICADOS. Un borrador, en revisión o
+        // rechazado responde 404 (no revela que existe), salvo para su dueño o un ADMINISTRADOR (vista previa)
+        boolean publicado = EstadoEmprendimiento.PUBLICADO.name().equals(e.getEstadoEmprendimiento());
+        Integer idDueno = e.getUsuarios() == null ? null : e.getUsuarios().getId();
+        if (!publicado && !esAdministrador && (idSolicitante == null || !idSolicitante.equals(idDueno))) {
+            throw new RecursoNoEncontradoException("Emprendimiento no encontrado con id: " + id);
+        }
 
         // 1) Datos básicos
         EmprendimientoPublicoDTO dto = EmprendimientoMapper.toPublicoDTO(e);
@@ -533,7 +546,18 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
                         .toList()
         );
 
-        metricasEmprendimientoService.registrarVistaPublica(e);
+        // 6) Foto del emprendedor (RF-01), solo si el emprendimiento está PUBLICADO y acepta mostrar sus datos
+        //    públicos (RNF-17: criterio más protector; null cuenta como "no")
+        if (publicado && Boolean.TRUE.equals(e.getAceptaDatosPublicos())) {
+            FotoPerfilDTO foto = fotoPerfilService.urlsDe(e.getUsuarios());
+            dto.setFotoEmprendedorUrl(foto.getFotoUrl());
+            dto.setFotoEmprendedorMiniaturaUrl(foto.getFotoMiniaturaUrl());
+        }
+
+        // La vista previa del dueño o del administrador no cuenta como visita pública
+        if (publicado) {
+            metricasEmprendimientoService.registrarVistaPublica(e);
+        }
         return dto;
     }
 

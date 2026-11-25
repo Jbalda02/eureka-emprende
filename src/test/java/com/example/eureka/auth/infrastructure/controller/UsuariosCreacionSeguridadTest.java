@@ -141,7 +141,51 @@ class UsuariosCreacionSeguridadTest {
                 .andExpect(status().isOk());
     }
 
-    private static final String PERFIL = "{\"nombre\":\"Ana\",\"apellido\":\"Pérez\",\"correo\":\"user\"}";
+    // ------------------------------------------------------------------ validación del PUT heredado (T3.6)
+
+    @Test
+    @WithMockUser(roles = "EMPRENDEDOR")
+    void elPutHeredadoSinGeneroNiFechaDevuelve400SinGuardar() throws Exception {
+        sesionDe(1);
+        mockMvc.perform(put("/v1/usuarios/1").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Ana\",\"apellido\":\"Pérez\",\"correo\":\"no-es-correo\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("DATOS_INVALIDOS"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("El género es obligatorio")))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("La fecha de nacimiento es obligatoria")))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("El correo no tiene un formato válido")));
+        verify(usuariosService, never()).actualizarUsuario(any());
+    }
+
+    @Test
+    @WithMockUser(roles = "EMPRENDEDOR")
+    void elPutHeredadoConElCorreoDeOtraCuentaDevuelve400() throws Exception {
+        sesionDe(1);
+        when(usuariosService.obtenerUsuarioPorId(1)).thenReturn(Optional.of(usuarioConId(1)));
+        when(usuariosService.findByEmail("ana@uees.edu.ec")).thenReturn(usuarioConId(9));
+
+        mockMvc.perform(put("/v1/usuarios/1").contentType(MediaType.APPLICATION_JSON).content(PERFIL))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("SOLICITUD_INVALIDA"))
+                .andExpect(jsonPath("$.message").value("El correo ana@uees.edu.ec ya está en uso"));
+        verify(usuariosService, never()).actualizarUsuario(any());
+    }
+
+    @Test
+    @WithMockUser(roles = "EMPRENDEDOR")
+    void elPutHeredadoIgnoraLosCamposDelAntiguoDto() throws Exception {
+        sesionDe(1);
+        when(usuariosService.obtenerUsuarioPorId(1)).thenReturn(Optional.of(usuarioConId(1)));
+        when(usuariosService.actualizarUsuario(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(put("/v1/usuarios/1").contentType(MediaType.APPLICATION_JSON)
+                        .content(PERFIL.replace("{", "{\"id\":1,\"activo\":false,\"nombreRol\":\"ADMINISTRADOR\",")))
+                .andExpect(status().isOk());
+    }
+
+    /** Cuerpo válido: desde el Sprint 3 el PUT valida los datos (RF-03) */
+    private static final String PERFIL = "{\"nombre\":\"Ana\",\"apellido\":\"Pérez\",\"genero\":\"Femenino\","
+            + "\"correo\":\"ana@uees.edu.ec\",\"fechaNacimiento\":\"2001-05-10T05:00:00.000Z\"}";
 
     /** @WithMockUser autentica como "user" */
     private void sesionDe(int id) {

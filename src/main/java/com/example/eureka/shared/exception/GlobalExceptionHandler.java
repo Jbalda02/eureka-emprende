@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.TypeMismatchException;
@@ -18,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -43,7 +45,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -93,8 +97,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex.getStatus().is5xxServerError()) {
             return errorInterno(ex, request);
         }
+        List<RespuestaError.ErrorDeCampo> errores = ex instanceof DatosInvalidosException datos
+                ? limpiar(datos.getErrores()) : null;
         return responder(ex.getStatus(), ex.getCodigo(), mensajeSeguro(ex.getMessage(), mensajePorEstado(ex.getStatus())),
-                null, request);
+                null, request, errores);
     }
 
     @ExceptionHandler(EntityNotFoundException.class)
@@ -126,7 +132,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> manejarRestricciones(ConstraintViolationException ex, WebRequest request) {
         List<String> mensajes = ex.getConstraintViolations() == null ? List.of()
                 : ex.getConstraintViolations().stream().map(ConstraintViolation::getMessage).toList();
-        return responder(HttpStatus.BAD_REQUEST, CodigoError.DATOS_INVALIDOS, unir(mensajes), null, request);
+        List<RespuestaError.ErrorDeCampo> errores = ex.getConstraintViolations() == null ? List.of()
+                : ex.getConstraintViolations().stream()
+                .map(v -> new RespuestaError.ErrorDeCampo(ultimoNodo(v.getPropertyPath()), v.getMessage()))
+                .toList();
+        return responder(HttpStatus.BAD_REQUEST, CodigoError.DATOS_INVALIDOS, unir(mensajes), null, request,
+                limpiar(errores));
     }
 
     // ---------------------------------------------------------------- seguridad
@@ -186,28 +197,39 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                                           WebRequest request) {
         if (ex instanceof MethodArgumentNotValidException invalido) {
             return responder(status, CodigoError.DATOS_INVALIDOS,
-                    unirMensajes(invalido.getBindingResult().getAllErrors()), headers, request);
+                    unirMensajes(invalido.getBindingResult().getAllErrors()), headers, request,
+                    erroresDe(invalido.getBindingResult().getAllErrors(), null));
         }
         if (ex instanceof HandlerMethodValidationException invalido) {
-            return responder(status, CodigoError.DATOS_INVALIDOS, unirMensajes(invalido.getAllErrors()), headers, request);
+            List<RespuestaError.ErrorDeCampo> errores = new ArrayList<>();
+            invalido.getParameterValidationResults().forEach(resultado -> errores.addAll(erroresDe(
+                    resultado.getResolvableErrors(), resultado.getMethodParameter().getParameterName())));
+            return responder(status, CodigoError.DATOS_INVALIDOS, unirMensajes(invalido.getAllErrors()), headers, request,
+                    limpiar(errores));
         }
         if (ex instanceof HttpMessageNotReadableException ilegible) {
-            return responder(status, CodigoError.DATOS_INVALIDOS, mensajeCuerpoIlegible(ilegible), headers, request);
+            String mensaje = mensajeCuerpoIlegible(ilegible);
+            String campo = campoIlegible(ilegible);
+            return responder(status, CodigoError.DATOS_INVALIDOS, mensaje, headers, request,
+                    campo == null ? null : List.of(new RespuestaError.ErrorDeCampo(campo, mensaje)));
         }
         if (ex instanceof TypeMismatchException tipo) {
             String nombre = tipo instanceof MethodArgumentTypeMismatchException argumento
                     ? argumento.getName() : tipo.getPropertyName();
             String mensaje = nombre == null ? "Un parámetro tiene un valor inválido"
                     : "El parámetro '" + nombre + "' tiene un valor inválido";
-            return responder(status, CodigoError.DATOS_INVALIDOS, mensaje, headers, request);
+            return responder(status, CodigoError.DATOS_INVALIDOS, mensaje, headers, request,
+                    nombre == null ? null : List.of(new RespuestaError.ErrorDeCampo(nombre, mensaje)));
         }
         if (ex instanceof MissingServletRequestParameterException faltante) {
-            return responder(status, CodigoError.DATOS_INVALIDOS,
-                    "Falta el parámetro obligatorio '" + faltante.getParameterName() + "'", headers, request);
+            String mensaje = "Falta el parámetro obligatorio '" + faltante.getParameterName() + "'";
+            return responder(status, CodigoError.DATOS_INVALIDOS, mensaje, headers, request,
+                    List.of(new RespuestaError.ErrorDeCampo(faltante.getParameterName(), mensaje)));
         }
         if (ex instanceof MissingServletRequestPartException faltante) {
-            return responder(status, CodigoError.DATOS_INVALIDOS,
-                    "Falta la parte obligatoria '" + faltante.getRequestPartName() + "'", headers, request);
+            String mensaje = "Falta la parte obligatoria '" + faltante.getRequestPartName() + "'";
+            return responder(status, CodigoError.DATOS_INVALIDOS, mensaje, headers, request,
+                    List.of(new RespuestaError.ErrorDeCampo(faltante.getRequestPartName(), mensaje)));
         }
         if (ex instanceof MissingRequestHeaderException faltante) {
             return responder(status, CodigoError.DATOS_INVALIDOS,
@@ -249,12 +271,64 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private ResponseEntity<Object> responder(HttpStatusCode status, String codigo, String mensaje, HttpHeaders headers,
                                              WebRequest request) {
+        return responder(status, codigo, mensaje, headers, request, null);
+    }
+
+    private ResponseEntity<Object> responder(HttpStatusCode status, String codigo, String mensaje, HttpHeaders headers,
+                                             WebRequest request, List<RespuestaError.ErrorDeCampo> errores) {
         registrarErrorCliente(status, codigo, mensaje, request);
         ResponseEntity.BodyBuilder respuesta = ResponseEntity.status(status);
         if (headers != null) {
             respuesta.headers(headers);
         }
-        return respuesta.body(RespuestaError.de(status, codigo, mensaje));
+        return respuesta.body(RespuestaError.de(status, codigo, mensaje, errores));
+    }
+
+    /**
+     * Errores de Bean Validation por campo. Los de campo usan su ruta ("emprendimiento.ciudad"); los de
+     * objeto, el nombre del parámetro si se conoce o null
+     */
+    private static List<RespuestaError.ErrorDeCampo> erroresDe(Collection<? extends MessageSourceResolvable> errores,
+                                                              String parametro) {
+        List<RespuestaError.ErrorDeCampo> resultado = new ArrayList<>();
+        for (MessageSourceResolvable error : errores) {
+            String campo = error instanceof FieldError deCampo ? deCampo.getField() : parametro;
+            resultado.add(new RespuestaError.ErrorDeCampo(campo, error.getDefaultMessage()));
+        }
+        return limpiar(resultado);
+    }
+
+    /** Mensajes seguros, sin repetidos y en orden estable (por campo y mensaje) */
+    private static List<RespuestaError.ErrorDeCampo> limpiar(List<RespuestaError.ErrorDeCampo> errores) {
+        if (errores == null) {
+            return null;
+        }
+        return errores.stream()
+                .filter(e -> e.mensaje() != null)
+                .map(e -> new RespuestaError.ErrorDeCampo(e.campo(), mensajeSeguro(e.mensaje(), "Hay datos con un formato inválido")))
+                .distinct()
+                .sorted(Comparator.comparing((RespuestaError.ErrorDeCampo e) -> e.campo() == null ? "" : e.campo())
+                        .thenComparing(RespuestaError.ErrorDeCampo::mensaje))
+                .toList();
+    }
+
+    private static String ultimoNodo(Path ruta) {
+        String nombre = null;
+        if (ruta != null) {
+            for (Path.Node nodo : ruta) {
+                nombre = nodo.getName();
+            }
+        }
+        return nombre;
+    }
+
+    /** Campo del JSON que no se pudo leer (p. ej. una fecha mal escrita); null si no se sabe */
+    private static String campoIlegible(HttpMessageNotReadableException ex) {
+        if (ex.getCause() instanceof UnrecognizedPropertyException desconocido) {
+            return desconocido.getPropertyName();
+        }
+        String campo = ex.getCause() instanceof JsonMappingException mapeo ? ruta(mapeo.getPath()) : "";
+        return campo.isEmpty() ? null : campo;
     }
 
     private static void registrarErrorCliente(HttpStatusCode status, String codigo, String mensaje, WebRequest request) {

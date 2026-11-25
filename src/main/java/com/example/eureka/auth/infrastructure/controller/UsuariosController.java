@@ -1,6 +1,11 @@
 package com.example.eureka.auth.infrastructure.controller;
 
+import com.example.eureka.perfil.domain.ReglasPerfil;
+import com.example.eureka.perfil.infrastructure.dto.request.DatosBasicosPerfilRequestDTO;
+import com.example.eureka.shared.enums.Genero;
 import com.example.eureka.shared.exception.AccesoDenegadoException;
+import com.example.eureka.shared.exception.BusinessException;
+import jakarta.validation.Valid;
 import com.example.eureka.shared.exception.NoAutenticadoException;
 import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.auth.infrastructure.dto.UsuarioPerfilDTO;
@@ -12,7 +17,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Objects;
@@ -39,21 +43,12 @@ public class UsuariosController {
         return usuariosServiceImpl.crearUsuario(usuario);
     }
 
-    @GetMapping("/perfil")
-    public ResponseEntity<UsuarioPerfilDTO> obtenerPerfilUsuario(Authentication authentication) {
-        // Validar que la autenticación no sea null
-        if (authentication == null || authentication.getName() == null) {
-            throw new NoAutenticadoException("Usuario no autenticado");
-        }
-
-        String email = authentication.getName();
-        UsuarioPerfilDTO perfil = usuariosServiceImpl.obtenerUsuarioPorEmail(email);
-        return ResponseEntity.ok(perfil);
-    }
+    // GET /v1/usuarios/perfil se movió a perfil/PerfilController (RF-01, RF-02, RF-03): ahora incluye la
+    // foto y los atributos de emprendedor
 
     @PutMapping("/{id}")
     public UsuarioPerfilDTO updateUsuario(@PathVariable Integer id,
-                                          @RequestBody UsuarioPerfilDTO dto,
+                                          @Valid @RequestBody DatosBasicosPerfilRequestDTO dto,
                                           Authentication authentication) {
 
         if (authentication == null || authentication.getName() == null) {
@@ -75,12 +70,23 @@ public class UsuariosController {
         Usuarios usuarioBD = usuariosServiceImpl.obtenerUsuarioPorId(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
 
+        // Validaciones que Bean Validation no cubre (RF-03): fecha mínima y correo único
+        ReglasPerfil.validarFechaNacimiento(dto.getFechaNacimiento());
+        String correo = dto.getCorreo().trim();
+        Usuarios otro = usuariosServiceImpl.findByEmail(correo);
+        if (otro != null && !Objects.equals(otro.getId(), id)) {
+            throw new BusinessException("El correo " + correo + " ya está en uso");
+        }
+
         // Mapear solo campos editables desde el DTO
-        usuarioBD.setNombre(dto.getNombre());
-        usuarioBD.setApellido(dto.getApellido());
-        usuarioBD.setGenero(dto.getGenero());
-        usuarioBD.setCorreo(dto.getCorreo());
-        usuarioBD.setFechaNacimiento(dto.getFechaNacimiento());
+        usuarioBD.setNombre(dto.getNombre().trim());
+        usuarioBD.setApellido(dto.getApellido().trim());
+        usuarioBD.setGenero(Genero.fromString(dto.getGenero().trim()));
+        // Si solo cambian las mayúsculas se conserva el correo guardado: el token actual sigue valiendo
+        if (usuarioBD.getCorreo() == null || !correo.equalsIgnoreCase(usuarioBD.getCorreo().trim())) {
+            usuarioBD.setCorreo(correo);
+        }
+        usuarioBD.setFechaNacimiento(ReglasPerfil.soloFecha(dto.getFechaNacimiento()));
 
         // Mantener campos controlados por el sistema
         usuarioBD.setActivo(usuarioBD.getActivo());

@@ -15,7 +15,16 @@ public interface AutoevaluacionService {
     Respuesta findById(Long idRespuesta);
 
     Page<ListadoAutoevaluacionDTO> listarAutoevaluaciones(Pageable pageable);
-    Page<OpcionRespuestaDTO> obtenerDetalleAutoevaluacion(Long idAutoevaluacion, Pageable pageable);
+
+    /** Solo las autoevaluaciones de los emprendimientos del usuario */
+    Page<ListadoAutoevaluacionDTO> listarAutoevaluacionesDeUsuario(Integer idUsuario, Pageable pageable);
+
+    /**
+     * Detalle de una autoevaluación: la de un emprendimiento propio o, para un ADMINISTRADOR, cualquiera
+     * (403 si es ajena, 404 si no existe)
+     */
+    Page<OpcionRespuestaDTO> obtenerDetalleAutoevaluacion(Long idAutoevaluacion, Integer idUsuario,
+                                                          boolean esAdministrador, Pageable pageable);
 
 
 }

@@ -28,6 +28,12 @@ public interface NotificacionService {
 
     NotificacionDTO obtenerNotificacionPorId(Integer id);
 
+    /**
+     * Notificación del usuario indicado (o de cualquiera si es ADMINISTRADOR): 404 si no existe, 403 si
+     * es de otro usuario (RNF-03)
+     */
+    NotificacionDTO obtenerNotificacionDeUsuario(Integer id, Integer idUsuario, boolean esAdministrador);
+
     Page<NotificacionDTO> obtenerNotificaciones(Integer usuarioId, Pageable pageable);
 
     List<NotificacionDTO> obtenerNoLeidas(Integer usuarioId);

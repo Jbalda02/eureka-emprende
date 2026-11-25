@@ -138,6 +138,17 @@ public class NotificacionServiceImpl implements NotificacionService {
         return notificacion.map(this::toDTO).orElse(null);
     }
 
+    @Override
+    public NotificacionDTO obtenerNotificacionDeUsuario(Integer id, Integer idUsuario, boolean esAdministrador) {
+        Notificacion notificacion = notificacionRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Notificación no encontrada"));
+        if (!esAdministrador && (notificacion.getUsuario() == null
+                || !notificacion.getUsuario().getId().equals(idUsuario))) {
+            throw new AccesoDenegadoException("No tienes permiso para ver esta notificación");
+        }
+        return toDTO(notificacion);
+    }
+
     /**
      * Obtener notificaciones de un usuario (paginadas)
      */

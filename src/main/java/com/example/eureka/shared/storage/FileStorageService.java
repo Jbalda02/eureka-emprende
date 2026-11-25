@@ -84,6 +84,32 @@ public class FileStorageService {
         return url != null && url.startsWith("data:");
     }
 
+    /**
+     * Guardar un archivo PRIVADO (por ejemplo, una foto de perfil, dato personal) y devolver su clave.
+     * Su clave empieza con {@link #PREFIJO_PRIVADO}: la ruta pública /api/files/view no lo sirve y solo se
+     * accede por URL firmada de vigencia limitada (RNF-18)
+     */
+    public String guardarPrivado(byte[] contenido, String contentType) throws IOException {
+        if (contenido == null || contenido.length == 0) {
+            throw new IllegalArgumentException("El archivo está vacío");
+        }
+        validate(contentType, contenido.length);
+        String clave = PREFIJO_PRIVADO + UUID.randomUUID() + extensionFor(contentType.toLowerCase());
+        storagePort.store(clave, new ByteArrayInputStream(contenido), contenido.length, contentType);
+        return clave;
+    }
+
+    /** Prefijo de las claves de archivos privados, que solo se sirven por URL firmada */
+    public static final String PREFIJO_PRIVADO = "privado-";
+
+    /**
+     * Sin distinguir mayúsculas: en Windows (y en otros sistemas de archivos que no las distinguen)
+     * "PRIVADO-x.jpg" abre el mismo archivo que "privado-x.jpg" y no debe escapar del control
+     */
+    public static boolean esClavePrivada(String clave) {
+        return clave != null && clave.trim().regionMatches(true, 0, PREFIJO_PRIVADO, 0, PREFIJO_PRIVADO.length());
+    }
+
     private void validate(String contentType, long size) {
         // Validar tamaño
         long maxSizeBytes = maxFileSizeMB * 1024 * 1024;
@@ -183,7 +209,7 @@ public class FileStorageService {
 
     private static String extensionFor(String contentType) {
         return switch (contentType) {
-            case "image/jpeg", "image/jpg" -> ".jpg";
+            case "image/jpeg", "image/jpg", "image/pjpeg" -> ".jpg";
             case "image/svg+xml" -> ".svg";
             case "video/quicktime" -> ".mov";
             case "application/pdf" -> ".pdf";
