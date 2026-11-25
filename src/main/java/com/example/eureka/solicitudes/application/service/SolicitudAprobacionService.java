@@ -3,6 +3,7 @@ package com.example.eureka.solicitudes.application.service;
 import com.example.eureka.auth.domain.Usuarios;
 import com.example.eureka.auth.port.out.IUserRepository;
 import com.example.eureka.entrepreneurship.domain.model.*;
+import com.example.eureka.entrepreneurship.aplication.service.EmprendimientoQrService;
 import com.example.eureka.entrepreneurship.infrastructure.dto.response.CategoriaListadoDTO;
 import com.example.eureka.entrepreneurship.infrastructure.dto.response.EmprendimientoDetallesDTO;
 import com.example.eureka.entrepreneurship.infrastructure.dto.response.MultimediaListadoDTO;
@@ -44,6 +45,7 @@ public class SolicitudAprobacionService {
     private final ISolicitudAprobacionRepository solicitudRepository;
     private final IHistorialRevisionRepository historialRepository;
     private final IEmprendimientosRepository emprendimientosRepository;
+    private final EmprendimientoQrService emprendimientoQrService;
     private final ICategoriasRepository categoriasRepository;
     private final IEmprendimientoCategoriasRepository emprendimientoCategoriasRepository;
     private final IEmprendimientosDescripcionRepository emprendimientosDescripcionRepository;
@@ -387,6 +389,7 @@ public class SolicitudAprobacionService {
             emprendimiento.setEstatusEmprendimiento(true);
             emprendimiento.setFechaActualizacion(LocalDateTime.now());
             emprendimientosRepository.save(emprendimiento);
+            emprendimientoQrService.crearSiNoExiste(emprendimiento);
 
             // Actualizar solicitud
             solicitud.setEstadoSolicitud(SolicitudAprobacion.EstadoSolicitud.APROBADO);

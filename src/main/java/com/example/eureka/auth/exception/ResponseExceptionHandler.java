@@ -10,6 +10,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.context.request.WebRequest;
 
 import java.time.LocalDateTime;
@@ -19,6 +20,14 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 @Slf4j
 public class ResponseExceptionHandler {
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<CustomErrorResponse> handleResponseStatusException(ResponseStatusException ex,
+                                                                              WebRequest request) {
+        CustomErrorResponse err = new CustomErrorResponse(
+                LocalDateTime.now(), ex.getReason(), request.getDescription(false));
+        return new ResponseEntity<>(err, ex.getStatusCode());
+    }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<CustomErrorResponse> handleAllException(Exception ex, WebRequest request){

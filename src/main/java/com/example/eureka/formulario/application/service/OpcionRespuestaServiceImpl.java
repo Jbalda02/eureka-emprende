@@ -1,5 +1,6 @@
 package com.example.eureka.formulario.application.service;
 
+import com.example.eureka.entrepreneurship.aplication.service.EmprendimientoQrService;
 import com.example.eureka.entrepreneurship.domain.model.Emprendimientos;
 import com.example.eureka.entrepreneurship.domain.model.OpcionRespuesta;
 import com.example.eureka.entrepreneurship.port.out.IEmprendimientosRepository;
@@ -18,6 +19,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +35,7 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
     private final IPreguntaRepository preguntaRepository;
     private final RespuestaManager respuestaManager; // NUEVO
     private final EvaluacionEmprendimientoService evaluacionEmprendimientoService;
+    private final EmprendimientoQrService qrService;
 
 
     public OpcionRespuestaServiceImpl(IOpcionRespuestaRepository opcionRespuestaRepository,
@@ -39,13 +43,15 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
                                       IOpcionRepository opcionRepository,
                                       IPreguntaRepository preguntaRepository,
                                       RespuestaManager respuestaManager,
-                                      EvaluacionEmprendimientoService evaluacionEmprendimientoService) { // NUEVO
+                                      EvaluacionEmprendimientoService evaluacionEmprendimientoService,
+                                      EmprendimientoQrService qrService) {
         this.opcionRespuestaRepository = opcionRespuestaRepository;
         this.emprendimientosRepository = emprendimientosRepository;
         this.opcionRepository = opcionRepository;
         this.preguntaRepository = preguntaRepository;
         this.respuestaManager = respuestaManager; // NUEVO
         this.evaluacionEmprendimientoService = evaluacionEmprendimientoService;
+        this.qrService = qrService;
     }
 
     @Override
@@ -100,6 +106,24 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
     @Override
     @Transactional
     public List<OpcionRespuestaDTO> save(List<OpcionRespuestaRequestDTO> ls) {
+        if (ls == null || ls.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La valoración no contiene respuestas");
+        }
+        String tokenQr = ls.get(0).getTokenQr();
+        if (tokenQr == null && ls.stream().anyMatch(respuesta -> respuesta.getTokenQr() != null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Respuestas incompatibles con el QR");
+        }
+        if (tokenQr != null) {
+            Integer emprendimientoId = qrService.resolverToken(tokenQr);
+            boolean respuestasInvalidas = ls.stream().anyMatch(respuesta ->
+                    !emprendimientoId.equals(respuesta.getIdEmprendimiento())
+                            || !tokenQr.equals(respuesta.getTokenQr())
+                            || !List.of("EVALUACION_SERVICIO", "EVALUACION_PRODUCTO")
+                                    .contains(respuesta.getTipoFormulario()));
+            if (respuestasInvalidas) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Respuestas incompatibles con el QR");
+            }
+        }
         List<OpcionRespuestaDTO> opcionRespuestaDTOs = new ArrayList<>();
         List<OpcionRespuesta> respuestasGuardadas = new ArrayList<>();
         double sumaValores = 0;

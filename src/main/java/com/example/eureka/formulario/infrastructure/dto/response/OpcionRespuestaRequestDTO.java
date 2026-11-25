@@ -16,5 +16,6 @@ public class OpcionRespuestaRequestDTO {
     private List<Integer> idsOpciones;
     private Integer valorescala;
     private String tipoFormulario;  // NUEVO
+    private String tokenQr;
 
 }
