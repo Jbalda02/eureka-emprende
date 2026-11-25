@@ -1,5 +1,7 @@
 package com.example.eureka.entrepreneurship.aplication.service;
 
+import com.example.eureka.shared.exception.NoAutenticadoException;
+import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.auth.domain.Usuarios;
 import com.example.eureka.auth.port.out.IUserRepository;
 import com.example.eureka.entrepreneurship.domain.model.*;
@@ -107,7 +109,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
 
         // Buscar usuario
         Usuarios usuario = userRepository.findById(emprendimientoRequestDTO.getUsuarioId())
-                .orElseThrow(() -> new BusinessException(
+                .orElseThrow(() -> new RecursoNoEncontradoException(
                         "Usuario no encontrado con ID: " + emprendimientoRequestDTO.getUsuarioId()));
 
         // Crear emprendimiento principal
@@ -194,12 +196,12 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
         log.debug("Creando emprendimiento con nombre: {}", emprendimientoDTO.getNombreComercialEmprendimiento());
 
         Ciudades ciudad = ciudadesRepository.findById(emprendimientoDTO.getCiudad())
-                .orElseThrow(() -> new BusinessException(
+                .orElseThrow(() -> new RecursoNoEncontradoException(
                         "Ciudad no encontrada con ID: " + emprendimientoDTO.getCiudad()));
 
         TiposEmprendimientos tipoEmprendimiento = tiposEmprendimientoRepository
                 .findById(emprendimientoDTO.getTipoEmprendimientoId())
-                .orElseThrow(() -> new BusinessException(
+                .orElseThrow(() -> new RecursoNoEncontradoException(
                         "Tipo de emprendimiento no encontrado con ID: " + emprendimientoDTO.getTipoEmprendimientoId()));
         
 
@@ -207,7 +209,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
         if (emprendimientoDTO.getTipoPersonaJuridicaId() != null) {
             OpcionesPersonaJuridica personaJuridica = opcionesPersonaJuridicaRepository
                     .findById(emprendimientoDTO.getTipoPersonaJuridicaId())
-                    .orElseThrow(() -> new BusinessException(
+                    .orElseThrow(() -> new RecursoNoEncontradoException(
                             "Tipo persona jurídica no encontrado con ID: " + emprendimientoDTO.getTipoPersonaJuridicaId()));
             emprendimiento.setTipoPersonaJuridica(personaJuridica);
         }
@@ -236,7 +238,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
     @Transactional
     public EmprendimientoResponseDTO actualizarEmprendimiento(Integer id, EmprendimientoRequestDTO emprendimientoRequestDTO) throws Exception {
         Emprendimientos emprendimiento = emprendimientosRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Emprendimiento no encontrado con ID: " + id));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Emprendimiento no encontrado con ID: " + id));
 
         // Actualizar campos principales
         EmprendimientoDTO dto = emprendimientoRequestDTO.getEmprendimiento();
@@ -249,12 +251,12 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
 
             if (dto.getCiudad() != null) {
                 Ciudades ciudad = ciudadesRepository.findById(dto.getCiudad())
-                        .orElseThrow(() -> new BusinessException("Ciudad no encontrada con ID: " + dto.getCiudad()));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("Ciudad no encontrada con ID: " + dto.getCiudad()));
                 emprendimiento.setCiudades(ciudad);
             }
             if (dto.getTipoEmprendimientoId() != null) {
                 TiposEmprendimientos tipoEmprendimiento = tiposEmprendimientoRepository.findById(dto.getTipoEmprendimientoId())
-                        .orElseThrow(() -> new BusinessException("Tipo de emprendimiento no encontrado con ID: " + dto.getTipoEmprendimientoId()));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("Tipo de emprendimiento no encontrado con ID: " + dto.getTipoEmprendimientoId()));
                 emprendimiento.setTiposEmprendimientos(tipoEmprendimiento);
             }
         }
@@ -376,7 +378,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
 
                     // 1. Buscar categoría REAL
                     Categorias categoria = categoriasRepository.findById(categoriaDTO.getCategoria().getId())
-                            .orElseThrow(() -> new BusinessException(
+                            .orElseThrow(() -> new RecursoNoEncontradoException(
                                     "Categoría no encontrada con ID: " + categoriaDTO.getCategoria().getId()));
 
                     // 2. Crear ID compuesto
@@ -449,7 +451,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
 
         // Validar que el usuario no sea null
         if (usuario == null) {
-            throw new BusinessException("Usuario no autenticado");
+            throw new NoAutenticadoException("Usuario no autenticado");
         }
 
         List<Emprendimientos> lista;
@@ -464,7 +466,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
 
         // Validar si la lista está vacía
         if (lista.isEmpty()) {
-            throw new BusinessException("No se encontraron emprendimientos");
+            throw new RecursoNoEncontradoException("No se encontraron emprendimientos");
         }
 
         return lista.stream()
@@ -479,14 +481,14 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
     @Override
     public EmprendimientoResponseDTO obtenerEmprendimientoPorId(Integer id) {
         Emprendimientos emp = emprendimientosRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Emprendimiento no encontrado con id: " + id));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Emprendimiento no encontrado con id: " + id));
         return EmprendimientoMapper.toResponseDTO(emp);
     }
 
     @Override
     public EmprendimientoPublicoDTO obtenerEmprendimientoPublicoPorId(Integer id) {
         Emprendimientos e = emprendimientosRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(
+                .orElseThrow(() -> new RecursoNoEncontradoException(
                         "Emprendimiento no encontrado con id: " + id));
 
         // 1) Datos básicos
@@ -541,7 +543,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
     @Transactional
     public EmprendimientoResponseDTO obtenerEmprendimientoCompletoPorId(Integer id) {
         Emprendimientos emprendimiento = emprendimientosRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Emprendimiento no encontrado con id: " + id));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Emprendimiento no encontrado con id: " + id));
 
         EmprendimientoResponseDTO dto = EmprendimientoMapper.toResponseDTO(emprendimiento);
 
@@ -677,7 +679,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
     @Override
     public EmprendimientoPorCategoriaDTO obtenerEmprendimientosPorCategoria(Integer categoriaId) {
         Categorias categoria = categoriaRepository.findById(categoriaId)
-                .orElseThrow(() -> new BusinessException("Categoría no encontrada con id: " + categoriaId));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Categoría no encontrada con id: " + categoriaId));
 
         List<EmprendimientoCategorias> emprendimientoCategorias =
                 emprendimientoCategoriasRepository.findByCategoriaId(categoriaId);
@@ -708,11 +710,11 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
         log.info("Creando borrador de emprendimiento para usuario: {}", usuario.getId());
 
         Ciudades ciudad = ciudadesRepository.findById(emprendimientoDTO.getCiudad())
-                .orElseThrow(() -> new BusinessException("Ciudad no encontrada con ID: " + emprendimientoDTO.getCiudad()));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Ciudad no encontrada con ID: " + emprendimientoDTO.getCiudad()));
 
         TiposEmprendimientos tipoEmprendimiento = tiposEmprendimientoRepository
                 .findById(emprendimientoDTO.getTipoEmprendimientoId())
-                .orElseThrow(() -> new BusinessException(
+                .orElseThrow(() -> new RecursoNoEncontradoException(
                         "Tipo de emprendimiento no encontrado con ID: " + emprendimientoDTO.getTipoEmprendimientoId()));
 
         Emprendimientos emprendimiento = new Emprendimientos();
@@ -920,7 +922,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
         List<EmprendimientoMetricas> metricas = lsMetricas.stream()
                 .map(dto -> {
                     MetricasBasicas metrica = tiposMetricasRepository.findById(dto.getMetricaId())
-                            .orElseThrow(() -> new BusinessException(
+                            .orElseThrow(() -> new RecursoNoEncontradoException(
                                     "Métrica no encontrada con ID: " + dto.getMetricaId()));
 
                     EmprendimientoMetricas metricaEmp = new EmprendimientoMetricas();
@@ -947,7 +949,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
                 .map(dto -> {
                     OpcionesParticipacionComunidad opcion = opcionesParticipacionComunidadRepository
                             .findById(dto.getOpcionParticipacionId())
-                            .orElseThrow(() -> new BusinessException(
+                            .orElseThrow(() -> new RecursoNoEncontradoException(
                                     "Opción de participación no encontrada con ID: " + dto.getOpcionParticipacionId()));
 
                     EmprendimientoParticipacion participacion = new EmprendimientoParticipacion();
@@ -977,7 +979,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
                 .map(dto -> {
                     DeclaracionesFinales declaracion = declaracionesFinalesRepository
                             .findById(dto.getDeclaracionId())
-                            .orElseThrow(() -> new BusinessException(
+                            .orElseThrow(() -> new RecursoNoEncontradoException(
                                     "Declaración final no encontrada con ID: " + dto.getDeclaracionId()));
 
                     EmprendimientoDeclaraciones declaracionEmp = new EmprendimientoDeclaraciones();
@@ -997,7 +999,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
     @Override
     public void inactivarEmprendimiento(Integer id) throws Exception {
         Emprendimientos emprendimientos = emprendimientosRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Emprendimiento no encontrado con id " + id));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Emprendimiento no encontrado con id " + id));
         emprendimientos.setActivoEmprendimiento(false);
         emprendimientosRepository.save(emprendimientos);
     }
@@ -1005,7 +1007,7 @@ public class EmprendimientoServiceImpl implements EmprendimientoService {
     @Override
     public void activarEmprendimiento(Integer id) throws Exception {
         Emprendimientos emprendimientos = emprendimientosRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Emprendimiento no encontrado con id " + id));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Emprendimiento no encontrado con id " + id));
         emprendimientos.setActivoEmprendimiento(true);
         emprendimientosRepository.save(emprendimientos);
     }

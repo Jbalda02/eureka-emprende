@@ -1,5 +1,6 @@
 package com.example.eureka.formulario.application.service;
 
+import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.formulario.domain.model.Formulario;
 import com.example.eureka.formulario.domain.model.FormularioPregunta;
 import com.example.eureka.formulario.infrastructure.dto.response.FormularioResponseDTO;
@@ -7,7 +8,6 @@ import com.example.eureka.formulario.infrastructure.dto.response.OpcionResponseD
 import com.example.eureka.formulario.infrastructure.dto.response.PreguntaResponseDTO;
 import com.example.eureka.formulario.port.in.FormularioService;
 import com.example.eureka.formulario.port.out.IFormularioRepository;
-import com.example.eureka.shared.exception.BusinessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,7 +27,7 @@ public class FormularioServiceImpl implements FormularioService {
     @Override
     public FormularioResponseDTO getFormularioByTipo(String tipoFormulario) {
         Formulario formulario = formularioRepository.findByTipoFormularioNombre(tipoFormulario)
-                .orElseThrow(() -> new BusinessException("Formulario no encontrado para el tipo: " + tipoFormulario));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Formulario no encontrado para el tipo: " + tipoFormulario));
 
         return mapToDTO(formulario);
     }

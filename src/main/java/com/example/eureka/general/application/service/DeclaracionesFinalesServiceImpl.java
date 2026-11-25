@@ -1,5 +1,6 @@
 package com.example.eureka.general.application.service;
 
+import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.general.infrastructure.dto.DeclaracionesFinalesDTO;
 import com.example.eureka.general.port.out.IDeclaracionesFinalesRepository;
 import com.example.eureka.general.port.in.DeclaracionesFinalesService;
@@ -45,7 +46,7 @@ public class DeclaracionesFinalesServiceImpl implements DeclaracionesFinalesServ
     @Override
     public DeclaracionesFinalesDTO obtenerPorId(Integer id) {
         DeclaracionesFinales entity = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Declaración final no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Declaración final no encontrada"));
         return mapToDTO(entity);
     }
 
@@ -61,7 +62,7 @@ public class DeclaracionesFinalesServiceImpl implements DeclaracionesFinalesServ
     @Transactional(rollbackFor = Exception.class)
     public DeclaracionesFinalesDTO actualizar(Integer id, DeclaracionesFinalesDTO dto) {
         DeclaracionesFinales existente = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Declaración final no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Declaración final no encontrada"));
 
         existente.setDeclaracion(dto.getDeclaracion());
         existente.setObligatoria(dto.getObligatoria());
@@ -74,7 +75,7 @@ public class DeclaracionesFinalesServiceImpl implements DeclaracionesFinalesServ
     @Transactional(rollbackFor = Exception.class)
     public void eliminar(Integer id) {
         if (!repository.existsById(id)) {
-            throw new RuntimeException("Declaración final no encontrada");
+            throw new RecursoNoEncontradoException("Declaración final no encontrada");
         }
         repository.deleteById(id);
     }

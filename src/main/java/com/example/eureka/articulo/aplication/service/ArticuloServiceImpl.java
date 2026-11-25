@@ -1,5 +1,9 @@
 package com.example.eureka.articulo.aplication.service;
 
+import java.io.UncheckedIOException;
+import com.example.eureka.shared.exception.AccesoDenegadoException;
+import com.example.eureka.shared.exception.NoAutenticadoException;
+import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.articulo.infrastructure.dto.request.ArticuloRequestDTO;
 import com.example.eureka.articulo.infrastructure.dto.response.ArticuloAdminDTO;
 import com.example.eureka.articulo.infrastructure.dto.response.ArticuloPublicoDTO;
@@ -50,7 +54,7 @@ public class ArticuloServiceImpl implements ArticuloService {
         validarAdministrador(idUsuario);
 
         Usuarios usuario = userRepository.findById(idUsuario)
-                .orElseThrow(() -> new BusinessException("Usuario no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
 
         // Subir imagen si fue enviada
         Multimedia multimedia = null;
@@ -58,7 +62,7 @@ public class ArticuloServiceImpl implements ArticuloService {
             try {
                 multimedia = articuloMediaService.subirNuevaImagen(dto.getImagen());
             } catch (IOException e) {
-                throw new BusinessException("Error al subir el archivo: " + e.getMessage());
+                throw new UncheckedIOException("Error al subir el archivo", e);
             }
         }
 
@@ -86,7 +90,7 @@ public class ArticuloServiceImpl implements ArticuloService {
         validarAdministrador(idUsuario);
 
         ArticulosBlog articulo = articuloRepository.findById(idArticulo)
-                .orElseThrow(() -> new BusinessException("Artículo no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Artículo no encontrado"));
 
         if (articulo.getEstado() == EstadoArticulo.ARCHIVADO) {
             throw new BusinessException("No se puede editar un artículo archivado");
@@ -111,7 +115,7 @@ public class ArticuloServiceImpl implements ArticuloService {
                 articulo.setImagen(nuevaImagen);
 
             } catch (IOException e) {
-                throw new BusinessException("Error al actualizar la imagen: " + e.getMessage());
+                throw new UncheckedIOException("Error al actualizar la imagen", e);
             }
         }
 
@@ -171,7 +175,7 @@ public class ArticuloServiceImpl implements ArticuloService {
         validarAdministrador(idUsuario);
 
         ArticulosBlog articulo = articuloRepository.findById(idArticulo)
-                .orElseThrow(() -> new BusinessException("Artículo no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Artículo no encontrado"));
 
         articulo.setEstado(EstadoArticulo.ARCHIVADO);
         articulo.setFechaModificacion(LocalDateTime.now());
@@ -184,7 +188,7 @@ public class ArticuloServiceImpl implements ArticuloService {
         validarAdministrador(idUsuario);
 
         ArticulosBlog articulo = articuloRepository.findById(idArticulo)
-                .orElseThrow(() -> new BusinessException("Artículo no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Artículo no encontrado"));
 
         if (articulo.getEstado() != EstadoArticulo.ARCHIVADO) {
             throw new BusinessException("El artículo no está archivado");
@@ -199,10 +203,10 @@ public class ArticuloServiceImpl implements ArticuloService {
     @Override
     public ArticuloResponseDTO obtenerArticuloPublicoPorId(Integer idArticulo) {
         ArticulosBlog articulo = articuloRepository.findById(idArticulo)
-                .orElseThrow(() -> new BusinessException("Artículo no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Artículo no encontrado"));
 
         if (articulo.getEstado() != EstadoArticulo.PUBLICADO) {
-            throw new BusinessException("Artículo no disponible");
+            throw new RecursoNoEncontradoException("Artículo no disponible");
         }
 
         return convertirAResponseDTO(articulo);
@@ -212,7 +216,7 @@ public class ArticuloServiceImpl implements ArticuloService {
     @Override
     public ArticuloResponseDTO obtenerArticuloPorId(Integer idArticulo) {
         ArticulosBlog articulo = articuloRepository.findById(idArticulo)
-                .orElseThrow(() -> new BusinessException("Artículo no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Artículo no encontrado"));
         return convertirAResponseDTO(articulo);
     }
 
@@ -228,14 +232,14 @@ public class ArticuloServiceImpl implements ArticuloService {
 
     private void validarAdministrador(Integer idUsuario) {
         if (idUsuario == null) {
-            throw new BusinessException("Usuario no especificado");
+            throw new NoAutenticadoException("Usuario no especificado");
         }
 
         Usuarios usuario = userRepository.findById(idUsuario.intValue())
-                .orElseThrow(() -> new BusinessException("Usuario no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
 
         if (usuario.getRol() == null || !usuario.getRol().getNombre().equalsIgnoreCase("Administrador")) {
-            throw new BusinessException("Solo los administradores pueden realizar esta acción");
+            throw new AccesoDenegadoException("Solo los administradores pueden realizar esta acción");
         }
     }
 

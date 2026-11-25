@@ -37,6 +37,11 @@ public class CustomUserDetails implements UserDetails {
     @Override
     public boolean isCredentialsNonExpired() { return true; }
 
+    /**
+     * Un usuario desactivado por el administrador no puede iniciar sesión: Spring Security lanza
+     * DisabledException antes de comprobar la contraseña y el login responde 401 CREDENCIALES_INVALIDAS
+     * con el mismo mensaje que una contraseña incorrecta (no revela que la cuenta existe)
+     */
     @Override
-    public boolean isEnabled() { return true; }
+    public boolean isEnabled() { return Boolean.TRUE.equals(usuario.getActivo()); }
 }

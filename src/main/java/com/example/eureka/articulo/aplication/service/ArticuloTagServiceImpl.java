@@ -1,5 +1,8 @@
 package com.example.eureka.articulo.aplication.service;
 
+import com.example.eureka.shared.exception.AccesoDenegadoException;
+import com.example.eureka.shared.exception.NoAutenticadoException;
+import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.articulo.domain.model.ArticulosBlog;
 import com.example.eureka.articulo.domain.model.TagsBlog;
 import com.example.eureka.articulo.infrastructure.dto.response.TagDTO;
@@ -28,7 +31,7 @@ public class ArticuloTagServiceImpl implements ArticuloTagService {
         if (idsTags != null && !idsTags.isEmpty()) {
             for (Integer idTag : idsTags) {
                 TagsBlog tag = tagRepository.findById(idTag)
-                        .orElseThrow(() -> new BusinessException("Tag no encontrado: " + idTag));
+                        .orElseThrow(() -> new RecursoNoEncontradoException("Tag no encontrado: " + idTag));
                 articulo.getTags().add(tag);
             }
         }
@@ -95,14 +98,14 @@ public class ArticuloTagServiceImpl implements ArticuloTagService {
 
     private void validarAdministrador(Integer idUsuario) {
         if (idUsuario == null) {
-            throw new BusinessException("Usuario no especificado");
+            throw new NoAutenticadoException("Usuario no especificado");
         }
 
         Usuarios usuario = userRepository.findById(idUsuario)
-                .orElseThrow(() -> new BusinessException("Usuario no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado"));
 
         if (usuario.getRol() == null || !usuario.getRol().getNombre().equalsIgnoreCase("Administrador")) {
-            throw new BusinessException("Solo los administradores pueden realizar esta acción");
+            throw new AccesoDenegadoException("Solo los administradores pueden realizar esta acción");
         }
     }
 }

@@ -4,6 +4,9 @@ target/
 ### Archivos subidos en desarrollo ###
 uploads/
 
+### Respaldos de la base y de los archivos (servicio backup, BACKUP_DIR) ###
+backups/
+
 ### Variables de entorno (nunca versionar) ###
 .env
 .env.local

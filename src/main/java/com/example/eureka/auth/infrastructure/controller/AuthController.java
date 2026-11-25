@@ -7,12 +7,11 @@ import com.example.eureka.auth.domain.Usuarios;
 import com.example.eureka.shared.jwt.JwtRequest;
 import com.example.eureka.shared.jwt.JwtResponse;
 import com.example.eureka.shared.jwt.JwtTokenUtil;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -47,8 +46,12 @@ public class AuthController {
         return ResponseEntity.ok(new JwtResponse(token));
     }
 
+    /**
+     * Registro público: siempre crea un EMPRENDEDOR (el idRol del cliente se ignora). Con datos
+     * incompletos responde 400 DATOS_INVALIDOS
+     */
     @PostMapping("/register")
-    public ResponseEntity<?> registerUser(@RequestBody UsuarioEmprendeDTO usuario) throws Exception {
+    public ResponseEntity<?> registerUser(@Valid @RequestBody UsuarioEmprendeDTO usuario) throws Exception {
         Usuarios user = authService.createUser(usuario);
 
         Map<String, Object> response = new HashMap<>();
@@ -63,15 +66,11 @@ public class AuthController {
         return ResponseEntity.ok().build();
     }
 
-    private void authenticate(String username, String password) throws Exception {
-        try {
-            authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(username, password)
-            );
-        } catch (DisabledException e) {
-            throw new Exception("USER_DISABLED", e);
-        } catch (BadCredentialsException e) {
-            throw new Exception("INVALID_CREDENTIALS", e);
-        }
+    /**
+     * Las credenciales inválidas lanzan una AuthenticationException que GlobalExceptionHandler responde
+     * con 401 CREDENCIALES_INVALIDAS (antes se envolvían en Exception y salían como 500)
+     */
+    private void authenticate(String username, String password) {
+        authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(username, password));
     }
 }

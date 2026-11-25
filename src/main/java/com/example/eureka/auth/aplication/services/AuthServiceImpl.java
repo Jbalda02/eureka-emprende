@@ -1,5 +1,7 @@
 package com.example.eureka.auth.aplication.services;
 
+import com.example.eureka.auth.domain.PoliticaContrasena;
+import com.example.eureka.shared.exception.BusinessException;
 import com.example.eureka.auth.infrastructure.dto.UsuarioEmprendeDTO;
 import com.example.eureka.auth.port.out.IUserRepository;
 import com.example.eureka.auth.port.in.AuthService;
@@ -13,43 +15,62 @@ import com.example.eureka.auth.domain.Roles;
 import com.example.eureka.auth.domain.Usuarios;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.expression.ExpressionException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class AuthServiceImpl implements AuthService {
+
+    /** Único rol que puede obtenerse sin sesión */
+    static final String ROL_REGISTRO_PUBLICO = "EMPRENDEDOR";
 
     private final IUserRepository userRepository;
     private final IRolesRepository rolesRepository;
     private final EmprendimientoService emprendimientoService;
     private final IRepresentanteInformacionRepository informacionRepresentanteRepository;
 
+    /**
+     * Registro público (POST /v1/auth/register, sin sesión): SIEMPRE crea un EMPRENDEDOR. El idRol que
+     * envía el cliente se ignora; antes se confiaba en él y con "idRol":1 cualquiera creaba una cuenta
+     * ADMINISTRADOR (RNF-03). Se ignora en lugar de rechazarlo porque el frontend envía 2.
+     */
     @Override
     public Usuarios createUser(@Valid UsuarioEmprendeDTO usuario) {
+        String correo = usuario.getCorreo() == null ? null : usuario.getCorreo().trim();
 
-        // Validar correo duplicado
-        Usuarios existingUser = userRepository.findByCorreo(usuario.getCorreo());
+        // Validar correo duplicado (sin distinguir mayúsculas: Ana@x y ana@x son la misma cuenta)
+        Usuarios existingUser = userRepository.findByCorreo(correo);
         if (existingUser != null) {
-            throw new ExpressionException("El correo " + usuario.getCorreo() + " ya está en uso");
+            throw new BusinessException("El correo " + correo + " ya está en uso");
         }
 
-        // Obtener el rol
-        Roles rol = rolesRepository.findById(usuario.getIdRol())
-                .orElseThrow(() -> new ExpressionException("Rol no encontrado"));
+        // BCrypt ignora lo que pase de 72 bytes: se rechaza en lugar de guardarla incompleta
+        if (usuario.getContrasena().getBytes(StandardCharsets.UTF_8).length > PoliticaContrasena.BYTES_MAXIMOS) {
+            throw new BusinessException(PoliticaContrasena.MENSAJE_DEMASIADO_LARGA);
+        }
+
+        Roles rol = rolesRepository.findByNombre(ROL_REGISTRO_PUBLICO)
+                .orElseThrow(() -> new IllegalStateException("No existe el rol " + ROL_REGISTRO_PUBLICO));
+        if (usuario.getIdRol() != null && !usuario.getIdRol().equals(rol.getId())) {
+            log.warn("modulo=auth operacion=registro resultado=rol_solicitado_ignorado idRolSolicitado={}",
+                    usuario.getIdRol());
+        }
 
         // Crear nuevo usuario
         Usuarios newUsuario = new Usuarios();
         newUsuario.setNombre(usuario.getNombre());
         newUsuario.setApellido(usuario.getApellido());
-        newUsuario.setCorreo(usuario.getCorreo());
+        newUsuario.setCorreo(correo);
         newUsuario.setContrasena(BCrypt.hashpw(usuario.getContrasena(), BCrypt.gensalt()));
-        newUsuario.setGenero(Genero.valueOf(usuario.getGenero()));
+        newUsuario.setGenero(Genero.fromString(usuario.getGenero().trim()));
         newUsuario.setFechaRegistro(LocalDateTime.now());
         newUsuario.setFechaNacimiento(usuario.getFechaNacimiento());
         newUsuario.setActivo(true);

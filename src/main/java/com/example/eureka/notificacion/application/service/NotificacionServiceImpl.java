@@ -1,6 +1,7 @@
 package com.example.eureka.notificacion.application.service;
 
 
+import com.example.eureka.shared.exception.AccesoDenegadoException;
 import com.example.eureka.auth.domain.Usuarios;
 import com.example.eureka.auth.port.out.IUserRepository;
 import com.example.eureka.notificacion.domain.Notificacion;
@@ -200,7 +201,7 @@ public class NotificacionServiceImpl implements NotificacionService {
                 .orElseThrow(() -> new EntityNotFoundException("Notificación no encontrada"));
 
         if (!notificacion.getUsuario().getId().equals(usuarioId)) {
-            throw new SecurityException("No tienes permiso para modificar esta notificación");
+            throw new AccesoDenegadoException("No tienes permiso para modificar esta notificación");
         }
 
         notificacionRepository.marcarComoLeida(notificacionId, LocalDateTime.now());
@@ -229,7 +230,7 @@ public class NotificacionServiceImpl implements NotificacionService {
                 .orElseThrow(() -> new EntityNotFoundException("Notificación no encontrada"));
 
         if (!notificacion.getUsuario().getId().equals(usuarioId)) {
-            throw new SecurityException("No tienes permiso para eliminar esta notificación");
+            throw new AccesoDenegadoException("No tienes permiso para eliminar esta notificación");
         }
 
         notificacionRepository.deleteById(notificacionId);

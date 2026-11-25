@@ -1,5 +1,6 @@
 package com.example.eureka.general.application.service;
 
+import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.general.infrastructure.dto.CiudadDTO;
 import com.example.eureka.general.infrastructure.dto.ProvinciaDTO;
 import com.example.eureka.general.port.out.ICiudadesRepository;
@@ -46,7 +47,7 @@ public class CiudadServiceImpl implements CiudadService {
     @Override
     public CiudadDTO obtenerPorId(Integer id) {
         Ciudades ciudad = ciudadRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Ciudad no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Ciudad no encontrada"));
         return mapToDTO(ciudad);
     }
 
@@ -59,7 +60,7 @@ public class CiudadServiceImpl implements CiudadService {
     @Transactional(rollbackFor = Exception.class)
     public CiudadDTO guardar(CiudadDTO dto) {
         Provincias provincia = provinciaRepository.findById(dto.getProvincia().getId())
-                .orElseThrow(() -> new RuntimeException("Provincia no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Provincia no encontrada"));
 
         Ciudades ciudad = new Ciudades();
         ciudad.setNombreCiudad(dto.getNombreCiudad());
@@ -73,10 +74,10 @@ public class CiudadServiceImpl implements CiudadService {
     @Transactional(rollbackFor = Exception.class)
     public CiudadDTO actualizar(Integer id, CiudadDTO dto) {
         Ciudades ciudad = ciudadRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Ciudad no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Ciudad no encontrada"));
 
         Provincias provincia = provinciaRepository.findById(dto.getProvincia().getId())
-                .orElseThrow(() -> new RuntimeException("Provincia no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Provincia no encontrada"));
 
         ciudad.setNombreCiudad(dto.getNombreCiudad());
         ciudad.setProvincias(provincia);
@@ -89,7 +90,7 @@ public class CiudadServiceImpl implements CiudadService {
     @Transactional(rollbackFor = Exception.class)
     public void eliminar(Integer id) {
         if (!ciudadRepository.existsById(id)) {
-            throw new RuntimeException("Ciudad no encontrada");
+            throw new RecursoNoEncontradoException("Ciudad no encontrada");
         }
         ciudadRepository.deleteById(id);
     }

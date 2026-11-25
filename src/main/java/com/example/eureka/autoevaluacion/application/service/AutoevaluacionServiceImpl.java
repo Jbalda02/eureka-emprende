@@ -1,5 +1,6 @@
 package com.example.eureka.autoevaluacion.application.service;
 
+import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.autoevaluacion.domain.service.ValoracionCalculator;
 import com.example.eureka.autoevaluacion.infrastructure.dto.*;
 import com.example.eureka.autoevaluacion.domain.model.Respuesta;
@@ -70,7 +71,7 @@ public class AutoevaluacionServiceImpl implements AutoevaluacionService {
         }
 
         Respuesta autoeval = valoracionRepository.findById(idAutoevaluacion.intValue())
-                .orElseThrow(() -> new BusinessException("Autoevaluación no encontrada"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Autoevaluación no encontrada"));
 
         return opcionRespuestaService.findAllByRespuesta(autoeval, pageable);
     }

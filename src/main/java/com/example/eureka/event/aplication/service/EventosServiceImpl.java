@@ -1,5 +1,8 @@
 package com.example.eureka.event.aplication.service;
 
+import java.io.UncheckedIOException;
+import com.example.eureka.shared.exception.AccesoDenegadoException;
+import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.event.domain.model.Eventos;
 import com.example.eureka.event.infrastructure.dto.request.EventoRequestDTO;
 import com.example.eureka.event.infrastructure.dto.response.EventoAdminDTO;
@@ -62,7 +65,7 @@ public class EventosServiceImpl implements EventosService {
                 multimedia.setDescripcion("Imagen de evento");
                 multimedia = multimediaRepository.save(multimedia);
             } catch (IOException e) {
-                throw new BusinessException("Error al subir el archivo: " + e.getMessage());
+                throw new UncheckedIOException("Error al subir el archivo", e);
             }
         } else {
             throw new BusinessException("La imagen es obligatoria para el evento");
@@ -94,7 +97,7 @@ public class EventosServiceImpl implements EventosService {
     @Override
     public EventoResponseDTO editarEvento(Integer idEvento, EventoRequestDTO dto, Integer idUsuario) {
         Eventos evento = eventosRepository.findById(idEvento)
-                .orElseThrow(() -> new BusinessException("Evento no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Evento no encontrado"));
 
         // Obtener idEmprendimiento del evento existente
         Integer idEmprendimiento = evento.getEmprendimiento().getId();
@@ -134,7 +137,7 @@ public class EventosServiceImpl implements EventosService {
 
                 evento.setMultimedia(multimedia);
             } catch (IOException e) {
-                throw new BusinessException("Error al actualizar la imagen: " + e.getMessage());
+                throw new UncheckedIOException("Error al actualizar la imagen", e);
             }
         }
 
@@ -154,7 +157,7 @@ public class EventosServiceImpl implements EventosService {
     @Override
     public void cancelarEvento(Integer idEvento, Integer idUsuario) {
         Eventos evento = eventosRepository.findById(idEvento)
-                .orElseThrow(() -> new BusinessException("Evento no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Evento no encontrado"));
 
         if (!securityUtils.esAdministrador()) {
             validarPropietarioEmprendimiento(evento.getEmprendimiento(), idUsuario);
@@ -175,7 +178,7 @@ public class EventosServiceImpl implements EventosService {
     @Override
     public void activarEvento(Integer idEvento) {
         Eventos evento = eventosRepository.findById(idEvento)
-                .orElseThrow(() -> new BusinessException("Evento no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Evento no encontrado"));
 
         if (evento.isActivo()) {
             throw new BusinessException("El evento ya está activado");
@@ -190,7 +193,7 @@ public class EventosServiceImpl implements EventosService {
     @Override
     public void desactivarEvento(Integer idEvento) {
         Eventos evento = eventosRepository.findById(idEvento)
-                .orElseThrow(() -> new BusinessException("Evento no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Evento no encontrado"));
 
         if (!evento.isActivo()) {
             throw new BusinessException("El evento ya está desactivado");
@@ -228,10 +231,10 @@ public class EventosServiceImpl implements EventosService {
     @Override
     public EventoResponseDTO obtenerEventoPublicoPorId(Integer idEvento) {
         Eventos evento = eventosRepository.findById(idEvento)
-                .orElseThrow(() -> new BusinessException("Evento no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Evento no encontrado"));
 
         if (evento.getEstadoEvento() != EstadoEvento.programado) {
-            throw new BusinessException("Evento no disponible");
+            throw new RecursoNoEncontradoException("Evento no disponible");
         }
 
         return convertirAResponseDTO(evento);
@@ -241,11 +244,11 @@ public class EventosServiceImpl implements EventosService {
     @Override
     public EventoResponseDTO obtenerEventoEmprendedorPorId(Integer idEvento, Integer idUsuario) {
         Eventos evento = eventosRepository.findById(idEvento)
-                .orElseThrow(() -> new BusinessException("Evento no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Evento no encontrado"));
 
         // Validar que el evento pertenece a un emprendimiento del usuario
         if (!evento.getEmprendimiento().getUsuarios().getId().equals(idUsuario)) {
-            throw new BusinessException("No tiene permisos para ver este evento");
+            throw new AccesoDenegadoException("No tiene permisos para ver este evento");
         }
 
         return convertirAResponseDTO(evento);
@@ -297,7 +300,7 @@ public class EventosServiceImpl implements EventosService {
     @Override
     public EventoResponseDTO obtenerEventoPorId(Integer idEvento) {
         Eventos evento = eventosRepository.findById(idEvento)
-                .orElseThrow(() -> new BusinessException("Evento no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Evento no encontrado"));
         return convertirAResponseDTO(evento);
     }
 
@@ -305,7 +308,7 @@ public class EventosServiceImpl implements EventosService {
 
     private Emprendimientos validarEmprendimientoAprobado(Integer idEmprendimiento) {
         Emprendimientos emprendimiento = emprendimientosRepository.findById(idEmprendimiento)
-                .orElseThrow(() -> new BusinessException("Emprendimiento no encontrado"));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Emprendimiento no encontrado"));
 
         if (!emprendimiento.getEstadoEmprendimiento().equalsIgnoreCase("PUBLICADO")) {
             throw new BusinessException("El emprendimiento debe estar publicado para crear eventos");
@@ -339,7 +342,7 @@ public class EventosServiceImpl implements EventosService {
 
     private void validarPropietarioEmprendimiento(Emprendimientos emprendimiento, Integer idUsuario) {
         if (!emprendimiento.getUsuarios().getId().equals(idUsuario)) {
-            throw new BusinessException("No tienes permisos para esta acción");
+            throw new AccesoDenegadoException("No tienes permisos para esta acción");
         }
     }
 

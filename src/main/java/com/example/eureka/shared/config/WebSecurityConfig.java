@@ -2,6 +2,7 @@ package com.example.eureka.shared.config;
 
 import com.example.eureka.shared.config.security.JwtAuthenticationEntryPoint;
 import com.example.eureka.shared.config.security.JwtRequestFilter;
+import com.example.eureka.shared.logging.CorrelationIdFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
+import java.util.List;
 
 @Profile(value = {"dev", "qa", "prod"})
 @Configuration
@@ -38,7 +40,7 @@ public class WebSecurityConfig {
     private final UserDetailsService jwtUserDetailsService;
     private final JwtRequestFilter jwtRequestFilter;
 
-    // 🔹 Variables desde application.properties (o variables de entorno en Render)
+    // Variables desde application.properties (o variables de entorno del servidor, p. ej. ALLOW_ORIGINS_CORS)
     @Value("${env.allow-origins-cors.value}")
     private String allowedOrigins;
 
@@ -70,6 +72,13 @@ public class WebSecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // Add this line
                         // Servido de archivos: los públicos son libres y los privados exigen firma válida
                         .requestMatchers(HttpMethod.GET, "/api/files/view/**", "/api/files/signed/**").permitAll()
+                        // Recuperación de contraseña (RF-36): públicos porque el usuario no puede iniciar sesión
+                        .requestMatchers(HttpMethod.POST,
+                                "/v1/auth/recuperar-contrasena",
+                                "/v1/auth/restablecer-contrasena").permitAll()
+                        // Estado del servicio para DevOps, sin token. Solo devuelve UP/DOWN (show-details=never);
+                        // el resto de /actuator no está expuesto
+                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers("/v1/auth/login",
                                 "/v1/auth/register",
                                 "/api/public/**",
@@ -128,6 +137,10 @@ public class WebSecurityConfig {
 
         // Permitir credenciales (cookies, JWT)
         config.setAllowCredentials(true);
+
+        // Cabeceras de la respuesta que el navegador deja leer al frontend desde otro origen.
+        // X-Correlation-Id: el frontend la muestra como "código de referencia" en los errores 500 (RNF-15)
+        config.setExposedHeaders(List.of(CorrelationIdFilter.CABECERA));
 
         // Registrar configuración global
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
