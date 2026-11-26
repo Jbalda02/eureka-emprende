@@ -96,6 +96,7 @@ no admiten transacción (por ejemplo `CREATE INDEX CONCURRENTLY`); si alguna vez
 | 3 | `V3__crear_catalogos_perfil_emprendedor.sql` (sectores, etapas y objetivos, con valores iniciales) | RF-02 |
 | 4 | `V4__crear_perfiles_emprendedor.sql` | RF-02, RF-03 |
 | 5 | `V5__crear_consentimientos_ia.sql` (historial de solo inserción) | RF-38, RNF-16 |
+| 6 | `V6__crear_emprendimiento_qr.sql` (tabla nueva y un QR por emprendimiento PUBLICADO) | RF-06, RF-07 |
 
-Las versiones 2 a 5 son solo aditivas (tablas nuevas y columnas que admiten nulos; no modifican ni
+Las versiones 2 a 6 son solo aditivas (tablas nuevas y columnas que admiten nulos; no modifican ni
 borran datos existentes).

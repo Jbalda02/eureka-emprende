@@ -339,9 +339,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static String peticion(WebRequest request) {
         if (request instanceof ServletWebRequest servlet) {
             HttpServletRequest http = servlet.getRequest();
-            return http.getMethod() + " " + http.getRequestURI();
+            return http.getMethod() + " " + rutaSinSecretos(http.getRequestURI());
         }
         return "-";
+    }
+
+    /** Token de un QR en la ruta ({@code /v1/qr/<token>}): en el log se reemplaza por asteriscos */
+    private static final java.util.regex.Pattern RUTA_TOKEN_QR =
+            java.util.regex.Pattern.compile("(/v1/qr/)(?!emprendimiento(?:/|$))[^/?;]+");
+
+    /** La ruta tal como va al log: sin tokens (RNF-15: los logs nunca llevan secretos) */
+    static String rutaSinSecretos(String ruta) {
+        return ruta == null ? "-" : RUTA_TOKEN_QR.matcher(ruta).replaceFirst("$1****");
     }
 
     private static String correlationId() {

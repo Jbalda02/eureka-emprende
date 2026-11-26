@@ -108,6 +108,10 @@ public class WebSecurityConfig {
                                 "/v1/emprendimientos/categoria/{categoriaId}",
                                 "/v1/emprendimientos/{id}/publico",
                                 "/v1/emprendimientos/filtrar").permitAll()
+                        // RF-07: resolver el token de un QR escaneado es público; obtener y regenerar el QR exige
+                        // sesión (y el servicio exige ser el dueño o ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/v1/qr/{token}").permitAll()
+                        .requestMatchers("/v1/qr/**").authenticated()
                         .requestMatchers("/v1/auth/login",
                                 "/v1/auth/register",
                                 "/api/public/**",
@@ -125,9 +129,9 @@ public class WebSecurityConfig {
                                 "/v1/blog/articulos/tag/{idTag}",
                                 "/v1/blog/publico/articulos/{idArticulo}",
                                 "/v1/blog/tags",
-                                "v1/formularios/tipo/{tipo}",
+                                "/v1/formularios/tipo/{tipo}",
                                 "/v1/valoraciones",
-                                "v1/formularios/save-opcion-respuesta",
+                                "/v1/formularios/save-opcion-respuesta",
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",

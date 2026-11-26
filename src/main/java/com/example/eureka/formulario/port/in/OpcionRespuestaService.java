@@ -5,6 +5,7 @@ import com.example.eureka.formulario.domain.model.Opciones;
 import com.example.eureka.autoevaluacion.domain.model.Respuesta;
 import com.example.eureka.formulario.infrastructure.dto.response.OpcionRespuestaDTO;
 import com.example.eureka.formulario.infrastructure.dto.response.OpcionRespuestaRequestDTO;
+import com.example.eureka.shared.util.CustomUserDetails;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -15,6 +16,12 @@ public interface OpcionRespuestaService {
 
     Page<OpcionRespuestaDTO> findAllByRespuesta(Respuesta respuesta, Pageable pageable);
 
-    List<OpcionRespuestaDTO> save(List<OpcionRespuestaRequestDTO> opcionRespuesta);
+    /**
+     * Guarda una valoración (pública, con o sin QR) o, con sesión del dueño o de un ADMINISTRADOR, una
+     * autoevaluación o respuestas sobre una cabecera existente. Reglas en docs/api/qr.md.
+     *
+     * @param usuario sesión actual; {@code null} para un visitante
+     */
+    List<OpcionRespuestaDTO> save(List<OpcionRespuestaRequestDTO> opcionRespuesta, CustomUserDetails usuario);
 
     }

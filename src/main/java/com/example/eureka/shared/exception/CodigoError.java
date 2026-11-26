@@ -42,6 +42,8 @@ public final class CodigoError {
     public static final String CONSENTIMIENTO_VERSION_DESACTUALIZADA = "CONSENTIMIENTO_VERSION_DESACTUALIZADA";
     /** 403: la sesión alcanzó su duración máxima y no se puede renovar (RF-39) */
     public static final String SESION_NO_RENOVABLE = "SESION_NO_RENOVABLE";
+    /** 410: el código QR existe pero no se puede usar (QR no activo o emprendimiento no publicado; RF-06) */
+    public static final String QR_NO_DISPONIBLE = "QR_NO_DISPONIBLE";
 
     private CodigoError() {
     }

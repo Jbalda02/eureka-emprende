@@ -3,6 +3,7 @@ package com.example.eureka.solicitudes.application.service;
 import com.example.eureka.auth.domain.Usuarios;
 import com.example.eureka.auth.port.out.IUserRepository;
 import com.example.eureka.entrepreneurship.domain.model.*;
+import com.example.eureka.entrepreneurship.port.in.EmprendimientoQrService;
 import com.example.eureka.entrepreneurship.infrastructure.dto.response.CategoriaListadoDTO;
 import com.example.eureka.entrepreneurship.infrastructure.dto.response.EmprendimientoDetallesDTO;
 import com.example.eureka.entrepreneurship.infrastructure.dto.response.MultimediaListadoDTO;
@@ -48,6 +49,7 @@ public class SolicitudAprobacionService {
     private final ISolicitudAprobacionRepository solicitudRepository;
     private final IHistorialRevisionRepository historialRepository;
     private final IEmprendimientosRepository emprendimientosRepository;
+    private final EmprendimientoQrService emprendimientoQrService;
     private final ICategoriasRepository categoriasRepository;
     private final IEmprendimientoCategoriasRepository emprendimientoCategoriasRepository;
     private final IEmprendimientosDescripcionRepository emprendimientosDescripcionRepository;
@@ -391,6 +393,8 @@ public class SolicitudAprobacionService {
             emprendimiento.setEstatusEmprendimiento(true);
             emprendimiento.setFechaActualizacion(LocalDateTime.now());
             emprendimientosRepository.save(emprendimiento);
+            // RF-06: al publicarse recibe su QR permanente (si ya lo tenía, por una aprobación anterior, se conserva)
+            emprendimientoQrService.crearSiNoExiste(emprendimiento, admin == null ? null : admin.getId());
 
             // Actualizar solicitud
             solicitud.setEstadoSolicitud(SolicitudAprobacion.EstadoSolicitud.APROBADO);

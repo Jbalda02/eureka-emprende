@@ -10,7 +10,9 @@ import com.example.eureka.formulario.port.in.FormularioService;
 import com.example.eureka.formulario.port.in.OpcionRespuestaService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import com.example.eureka.shared.util.CustomUserDetails;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -36,8 +38,10 @@ public class FormularioController {
 
 
     @PostMapping("/save-opcion-respuesta")
-    public ResponseEntity<List<OpcionRespuestaDTO>> save( @RequestBody List<OpcionRespuestaRequestDTO> opcionRespuestaDTO) {
-        return ResponseEntity.ok(opcionRespuestaService.save(opcionRespuestaDTO));
+    public ResponseEntity<List<OpcionRespuestaDTO>> save(@RequestBody List<OpcionRespuestaRequestDTO> opcionRespuestaDTO,
+                                                         @AuthenticationPrincipal CustomUserDetails usuario) {
+        // Público para la valoración; la autoevaluación exige sesión del dueño o ADMINISTRADOR (lo valida el servicio)
+        return ResponseEntity.ok(opcionRespuestaService.save(opcionRespuestaDTO, usuario));
     }
 
 

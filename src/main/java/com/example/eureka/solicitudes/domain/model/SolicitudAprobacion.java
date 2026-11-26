@@ -32,8 +32,9 @@ public class SolicitudAprobacion {
     @Enumerated(EnumType.STRING)
     private TipoSolicitud tipoSolicitud;
 
+    // Lectura tolerante del valor heredado 'REVISION' (= EN_REVISION); escribe siempre el nombre canónico
     @Column(name = "estado_solicitud", nullable = false, length = 20)
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = EstadoSolicitudConverter.class)
     private EstadoSolicitud estadoSolicitud;
 
     @JdbcTypeCode(SqlTypes.JSON)

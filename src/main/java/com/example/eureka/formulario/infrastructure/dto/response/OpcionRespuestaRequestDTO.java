@@ -16,5 +16,7 @@ public class OpcionRespuestaRequestDTO {
     private List<Integer> idsOpciones;
     private Integer valorescala;
     private String tipoFormulario;  // NUEVO
+    /** RF-07: token del QR escaneado, si la valoración se envía desde el QR. Opcional */
+    private String tokenQr;
 
 }
