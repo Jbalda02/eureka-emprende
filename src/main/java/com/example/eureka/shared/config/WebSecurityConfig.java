@@ -170,7 +170,7 @@ public class WebSecurityConfig {
         config.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
 
         // Métodos HTTP permitidos
-        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 
         // Headers permitidos
         config.setAllowedHeaders(Arrays.asList(allowedHeaders.split(",")));

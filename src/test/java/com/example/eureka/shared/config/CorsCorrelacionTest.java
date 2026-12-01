@@ -87,6 +87,19 @@ class CorsCorrelacionTest {
     }
 
     @Test
+    void elPreflightDePatchEstaAutorizado() throws Exception {
+        // El frontend marca tareas del roadmap con PATCH /v1/roadmap/tareas/{id}/estado (RF-13)
+        mockMvc.perform(options("/v1/roadmap/tareas/1/estado")
+                        .header(HttpHeaders.ORIGIN, FRONTEND)
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "PATCH")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "Authorization, Content-Type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, FRONTEND))
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS,
+                        org.hamcrest.Matchers.containsString("PATCH")));
+    }
+
+    @Test
     void unOrigenNoPermitidoNoRecibeCabecerasCors() throws Exception {
         mockMvc.perform(get("/v1/usuarios/perfil").header(HttpHeaders.ORIGIN, "http://malicioso.example"))
                 .andExpect(status().isForbidden())

@@ -46,8 +46,23 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/eurekaEmprende
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=postgres
-      # Sin GPT_KEY la aplicacion arranca; solo falla la generacion de roadmaps
+      # Proveedor de IA del roadmap y del asistente (RF-32). Por defecto seguro: sin clave se usa la
+      # plantilla local (sin red). AI_PROVIDER=anthropic|openai|plantilla; vacio = anthropic si hay AI_API_KEY
+      - AI_PROVIDER=${AI_PROVIDER:-}
+      - AI_API_KEY=${AI_API_KEY:-}
+      - AI_MODEL=${AI_MODEL:-}
+      - AI_TIMEOUT_SEGUNDOS=${AI_TIMEOUT_SEGUNDOS:-10}
+      - AI_MAX_REINTENTOS=${AI_MAX_REINTENTOS:-1}
+      - AI_EFFORT=${AI_EFFORT:-}
+      # Vacios: medium en el roadmap y low en el asistente (o AI_EFFORT si se define)
+      - AI_EFFORT_ROADMAP=${AI_EFFORT_ROADMAP:-}
+      - AI_EFFORT_ASISTENTE=${AI_EFFORT_ASISTENTE:-}
+      - AI_ANTHROPIC_FALLBACKS=${AI_ANTHROPIC_FALLBACKS:-true}
+      # Compatibilidad v1: solo se usa con AI_PROVIDER=openai y sin AI_API_KEY
       - GPT_KEY=${GPT_KEY:-}
+      # Limite de mensajes al asistente por usuario y ventana (RF-21)
+      - ASISTENTE_LIMITE_MENSAJES=${ASISTENTE_LIMITE_MENSAJES:-30}
+      - ASISTENTE_LIMITE_VENTANA=${ASISTENTE_LIMITE_VENTANA:-24h}
       # Origen del frontend autorizado por CORS; sigue a FRONTEND_PORT si se cambia ese puerto
       - ALLOW_ORIGINS_CORS=${ALLOW_ORIGINS_CORS:-http://localhost:${FRONTEND_PORT:-4200}}
       # Almacenamiento local de archivos (RF-24)

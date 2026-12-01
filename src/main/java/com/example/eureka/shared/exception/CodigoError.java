@@ -46,6 +46,12 @@ public final class CodigoError {
     public static final String QR_NO_DISPONIBLE = "QR_NO_DISPONIBLE";
     /** 429: se superó un límite de frecuencia (hoy, el de las valoraciones públicas) */
     public static final String DEMASIADAS_SOLICITUDES = "DEMASIADAS_SOLICITUDES";
+    /** 429: el usuario alcanzó su límite de mensajes al asistente en la ventana configurada (RF-21) */
+    public static final String LIMITE_ASISTENTE_ALCANZADO = "LIMITE_ASISTENTE_ALCANZADO";
+    /** 404: el emprendimiento existe pero aún no tiene roadmap (ni versionado ni heredado) */
+    public static final String ROADMAP_NO_GENERADO = "ROADMAP_NO_GENERADO";
+    /** 409: se intentó marcar a mano una tarea del roadmap que cierra el sistema por un hito (RF-13) */
+    public static final String TAREA_AUTOMATICA = "TAREA_AUTOMATICA";
 
     private CodigoError() {
     }

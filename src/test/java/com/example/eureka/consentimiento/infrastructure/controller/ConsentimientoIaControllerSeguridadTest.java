@@ -56,11 +56,11 @@ class ConsentimientoIaControllerSeguridadTest {
 
     @Test
     void unEmprendedorAceptaYRecibe201ConElEstado() throws Exception {
-        when(consentimientoIaService.registrar(7, "1.0", true)).thenReturn(new EstadoConsentimientoDTO(true,
-                EstadoConsentimiento.ACEPTADO, false, "1.0", "1.0", List.of(), null));
+        when(consentimientoIaService.registrar(7, "1.1", true)).thenReturn(new EstadoConsentimientoDTO(true,
+                EstadoConsentimiento.ACEPTADO, false, "1.1", "1.1", List.of(), null));
 
         mockMvc.perform(post("/v1/consentimiento-ia").with(como(7, "EMPRENDEDOR"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"version\":\"1.0\",\"aceptado\":true}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"version\":\"1.1\",\"aceptado\":true}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.vigente").value(true))
                 .andExpect(jsonPath("$.estado").value("ACEPTADO"));
@@ -85,7 +85,7 @@ class ConsentimientoIaControllerSeguridadTest {
     @Test
     void unAdministradorNoDecideSobreDatosDeEmprendedorPeroSiAudita() throws Exception {
         mockMvc.perform(post("/v1/consentimiento-ia").with(como(2, "ADMINISTRADOR"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"version\":\"1.0\",\"aceptado\":true}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"version\":\"1.1\",\"aceptado\":true}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.codigo").value("ACCESO_DENEGADO"));
         mockMvc.perform(delete("/v1/consentimiento-ia").with(como(2, "ADMINISTRADOR")))
@@ -110,8 +110,8 @@ class ConsentimientoIaControllerSeguridadTest {
 
         mockMvc.perform(get("/v1/consentimiento-ia/documento").with(como(2, "ADMINISTRADOR")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.version").value("1.0"))
+                .andExpect(jsonPath("$.version").value("1.1"))
                 .andExpect(jsonPath("$.alcance[0]").value("ROADMAP"))
-                .andExpect(jsonPath("$.fechaPublicacion").value("2026-11-24"));
+                .andExpect(jsonPath("$.fechaPublicacion").value("2026-12-01"));
     }
 }

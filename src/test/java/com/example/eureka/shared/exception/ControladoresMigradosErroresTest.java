@@ -14,7 +14,6 @@ import com.example.eureka.entrepreneurship.port.in.EmprendimientoService;
 import com.example.eureka.entrepreneurship.port.in.MultimediaService;
 import com.example.eureka.entrepreneurship.port.out.IEmprendimientosRepository;
 import com.example.eureka.roadmap.infrastructure.controller.RoadmapController;
-import com.example.eureka.roadmap.infrastructure.mapper.RoadmapMapper;
 import com.example.eureka.roadmap.port.in.RoadmapService;
 import com.example.eureka.shared.config.WebSecurityConfig;
 import com.example.eureka.shared.config.security.JwtAuthenticationEntryPoint;
@@ -86,8 +85,6 @@ class ControladoresMigradosErroresTest {
     private SignedUrlService signedUrlService;
     @MockitoBean
     private RoadmapService roadmapService;
-    @MockitoBean
-    private RoadmapMapper roadmapMapper;
     @MockitoBean
     private JwtUserDetailsService jwtUserDetailsService;
     @MockitoBean
@@ -257,10 +254,19 @@ class ControladoresMigradosErroresTest {
 
     @Test
     void generarElRoadmapSinConsentimientoDevuelve403ConsentimientoRequerido() throws Exception {
-        when(roadmapService.save(any())).thenThrow(new ConsentimientoRequeridoException());
+        when(roadmapService.obtenerOGenerar(3)).thenThrow(new ConsentimientoRequeridoException());
 
         mockMvc.perform(post("/v1/roadmap/save").with(como(7, "EMPRENDEDOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"idEmprendimiento\":3}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("CONSENTIMIENTO_REQUERIDO"));
+    }
+
+    @Test
+    void regenerarElRoadmapSinConsentimientoDevuelve403ConsentimientoRequerido() throws Exception {
+        when(roadmapService.regenerar(3)).thenThrow(new ConsentimientoRequeridoException());
+
+        mockMvc.perform(post("/v1/roadmap/emprendimiento/3/regenerar").with(como(7, "EMPRENDEDOR")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.codigo").value("CONSENTIMIENTO_REQUERIDO"));
     }
