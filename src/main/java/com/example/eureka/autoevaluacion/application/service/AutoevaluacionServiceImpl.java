@@ -10,6 +10,11 @@ import com.example.eureka.formulario.infrastructure.dto.response.OpcionRespuesta
 import com.example.eureka.formulario.port.in.OpcionRespuestaService;
 import com.example.eureka.shared.exception.AccesoDenegadoException;
 import com.example.eureka.shared.exception.BusinessException;
+import com.example.eureka.autoevaluacion.domain.service.ResultadoAutoevaluacionCalculator;
+import com.example.eureka.formulario.port.out.IOpcionRespuestaRepository;
+import com.example.eureka.parametros.port.in.ParametrosService;
+import com.example.eureka.shared.logging.RegistroOperacion;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -26,6 +31,8 @@ public class AutoevaluacionServiceImpl implements AutoevaluacionService {
     private final IAutoevaluacionRepository valoracionRepository;
     private final OpcionRespuestaService opcionRespuestaService;
     private final ValoracionCalculator valoracionCalculator;
+    private final IOpcionRespuestaRepository opcionRespuestaRepository;
+    private final ParametrosService parametrosService;
 
 
     public Page<ListadoAutoevaluacionDTO> listarAutoevaluaciones(Pageable pageable) {
@@ -61,6 +68,7 @@ public class AutoevaluacionServiceImpl implements AutoevaluacionService {
                 valoracion.setIdValoracion(r.getRespuesta().getId());
                 valoracion.setFechaValoracion(r.getRespuesta().getFechaRespuesta());
                 valoracion.setTipoFormulario(r.getRespuesta().getFormulario().getTipoFormulario().getNombre());
+                valoracion.setCanalOrigen(r.getRespuesta().getCanalOrigen());
 
                 // Calcular promedio de la valoración
                 Double promedio = valoracionCalculator.calcularPromedioValoracion(r.getRespuesta().getId());
@@ -93,6 +101,32 @@ public class AutoevaluacionServiceImpl implements AutoevaluacionService {
     }
 
 
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResultadoAutoevaluacionDTO obtenerResultado(Integer idAutoevaluacion, Integer idUsuario, boolean esAdministrador) {
+        Respuesta autoeval = valoracionRepository.findById(idAutoevaluacion)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Autoevaluación no encontrada"));
+        // RNF-03: primero la propiedad (a un usuario ajeno no se le revela qué es ese id)
+        Integer idDueno = autoeval.getEmprendimientos() == null || autoeval.getEmprendimientos().getUsuarios() == null
+                ? null : autoeval.getEmprendimientos().getUsuarios().getId();
+        if (!esAdministrador && (idUsuario == null || !idUsuario.equals(idDueno))) {
+            RegistroOperacion.warn(log, "autoevaluacion", "consultar_resultado", "denegado", idUsuario,
+                    "autoevaluacionId=" + idAutoevaluacion);
+            throw new AccesoDenegadoException("No tienes permiso para ver esta autoevaluación");
+        }
+        if (!Boolean.TRUE.equals(autoeval.getEsAutoEvaluacion())) {
+            throw new BusinessException("La respuesta indicada no es una autoevaluación");
+        }
+        Respuesta valoracion = autoeval.getRespuesta();
+        ResultadoAutoevaluacionDTO resultado = ResultadoAutoevaluacionCalculator.calcular(
+                autoeval, opcionRespuestaRepository.findByRespuestaId(autoeval.getId()),
+                valoracion, valoracion == null ? List.of() : opcionRespuestaRepository.findByRespuestaId(valoracion.getId()),
+                parametrosService.umbralAutoevaluacion());
+        RegistroOperacion.info(log, "autoevaluacion", "consultar_resultado", "ok", idUsuario,
+                "autoevaluacionId=" + idAutoevaluacion);
+        return resultado;
+    }
 
     @Override
     public Respuesta findById(Long idRespuesta) {

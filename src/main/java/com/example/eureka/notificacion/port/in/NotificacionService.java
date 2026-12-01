@@ -26,6 +26,18 @@ public interface NotificacionService {
             String enlace,
             Integer emprendimientoId);
 
+    /**
+     * RF-10: solicitud de autoevaluación enlazada a la valoración que la originó (id_valoracion y
+     * metadata con promedio, umbral y canal)
+     */
+    Notificacion crearSolicitudAutoevaluacion(
+            Integer usuarioId,
+            String titulo,
+            String mensaje,
+            Integer idValoracion,
+            Integer emprendimientoId,
+            java.util.Map<String, Object> metadata);
+
     NotificacionDTO obtenerNotificacionPorId(Integer id);
 
     /**

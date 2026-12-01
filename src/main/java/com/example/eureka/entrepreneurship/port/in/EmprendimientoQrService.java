@@ -31,6 +31,12 @@ public interface EmprendimientoQrService {
      */
     Integer resolverToken(String token);
 
+    /**
+     * Igual que {@link #resolverToken}, con el formulario de valoración que corresponde al tipo del
+     * emprendimiento y su nombre (T4.3). Mismos errores
+     */
+    com.example.eureka.entrepreneurship.infrastructure.dto.response.QrResolucionDTO resolver(String token);
+
     /** Crea el QR del emprendimiento si todavía no tiene uno (al aprobarlo). {@code idUsuario} solo va al log */
     void crearSiNoExiste(Emprendimientos emprendimiento, Integer idUsuario);
 

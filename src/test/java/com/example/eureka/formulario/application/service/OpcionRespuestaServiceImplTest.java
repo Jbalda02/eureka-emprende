@@ -14,6 +14,7 @@ import com.example.eureka.formulario.infrastructure.dto.response.OpcionRespuesta
 import com.example.eureka.formulario.infrastructure.dto.response.OpcionRespuestaRequestDTO;
 import com.example.eureka.formulario.port.out.IOpcionRepository;
 import com.example.eureka.formulario.port.out.IOpcionRespuestaRepository;
+import com.example.eureka.formulario.port.out.IFormularioRepository;
 import com.example.eureka.shared.exception.AccesoDenegadoException;
 import com.example.eureka.shared.exception.BusinessException;
 import com.example.eureka.shared.exception.CodigoError;
@@ -73,13 +74,24 @@ class OpcionRespuestaServiceImplTest {
     @Mock
     private ISolicitudAprobacionRepository solicitudRepository;
 
+    @Mock
+    private IFormularioRepository formularioRepository;
+    @Mock
+    private LimiteValoracionesPublicas limiteValoraciones;
+
     private OpcionRespuestaServiceImpl servicio;
+    private static final String IP = "203.0.113.7";
 
     @BeforeEach
     void setUp() {
         servicio = new OpcionRespuestaServiceImpl(opcionRespuestaRepository, emprendimientosRepository,
                 opcionRepository, preguntaRepository, respuestaManager, evaluacionEmprendimientoService, qrService,
-                new AccesoEmprendimientos(emprendimientosRepository, solicitudRepository), respuestaRepository);
+                new AccesoEmprendimientos(emprendimientosRepository, solicitudRepository), respuestaRepository,
+                formularioRepository, limiteValoraciones);
+        // Formularios de valoración: pregunta 11 de estrellas (obligatoria) y 12 de estrellas (opcional)
+        org.mockito.Mockito.lenient().when(formularioRepository.findByTipoFormularioNombre(any()))
+                .thenAnswer(inv -> Optional.of(formulario(inv.getArgument(0))));
+        org.mockito.Mockito.lenient().when(limiteValoraciones.permitir(any(), any())).thenReturn(true);
     }
 
     // ------------------------------------------------------------------ valoración pública
@@ -89,8 +101,8 @@ class OpcionRespuestaServiceImplTest {
         when(qrService.resolverToken(TOKEN)).thenReturn(3);
         prepararGuardado("PUBLICADO");
 
-        List<OpcionRespuestaDTO> guardadas = servicio.save(List.of(
-                respuesta(3, TOKEN, SERVICIO), respuesta(3, TOKEN, SERVICIO)), null);
+        List<OpcionRespuestaDTO> guardadas = guardar(List.of(
+                respuesta(3, TOKEN, SERVICIO), conPregunta(respuesta(3, TOKEN, SERVICIO), 12)), null);
 
         assertThat(guardadas).hasSize(2);
         verify(opcionRespuestaRepository, times(2)).save(any(OpcionRespuesta.class));
@@ -98,10 +110,63 @@ class OpcionRespuestaServiceImplTest {
 
     @Test
     void unaValoracionSinQrDesdeLaFichaSeGuardaSinSesion() {
-        prepararGuardado("PUBLICADO");
+        prepararGuardado("PUBLICADO", "Producto");
 
-        assertThat(servicio.save(List.of(respuesta(3, null, "EVALUACION_PRODUCTO")), null)).hasSize(1);
+        assertThat(guardar(List.of(respuesta(3, null, "EVALUACION_PRODUCTO")), null)).hasSize(1);
         verifyNoInteractions(qrService);
+    }
+
+    @Test
+    void elFormularioDebeCorresponderAlTipoDelEmprendimiento() {
+        Emprendimientos producto = emprendimiento("PUBLICADO");
+        producto.setTiposEmprendimientos(tipo("Producto"));
+        when(emprendimientosRepository.findById(3)).thenReturn(Optional.of(producto));
+
+        assertSolicitudInvalida(List.of(respuesta(3, null, SERVICIO)), null,
+                OpcionRespuestaServiceImpl.MENSAJE_TIPO_NO_CORRESPONDE);
+    }
+
+    @Test
+    void unStartupSeValoraConElFormularioDeServicio() {
+        prepararGuardado("PUBLICADO", "Startup");
+
+        assertThat(guardar(List.of(respuesta(3, null, SERVICIO)), null)).hasSize(1);
+    }
+
+    /** Valores límite de la escala de la pregunta (estrellas 1..5 y recomendación 1..10) */
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"5, 0, false", "5, 1, true", "5, 5, true", "5, 6, false",
+            "10, 0, false", "10, 1, true", "10, 10, true", "10, 11, false"})
+    void laCalificacionDebeEstarEnLaEscalaDeLaPregunta(int escala, int valor, boolean valida) {
+        Pregunta pregunta = new Pregunta();
+        pregunta.setIdPregunta(11L);
+        pregunta.setTipo("ESCALA");
+        pregunta.setNumeroRespuestas(escala);
+        if (valida) {
+            org.assertj.core.api.Assertions.assertThatCode(
+                    () -> OpcionRespuestaServiceImpl.validarEscala(pregunta, valor)).doesNotThrowAnyException();
+        } else {
+            assertThatThrownBy(() -> OpcionRespuestaServiceImpl.validarEscala(pregunta, valor))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getCodigo()).isEqualTo(CodigoError.DATOS_INVALIDOS));
+        }
+    }
+
+    @Test
+    void unaCalificacionFueraDeEscalaNoGuardaNada() {
+        when(emprendimientosRepository.findById(3)).thenReturn(Optional.of(emprendimiento("PUBLICADO")));
+        Pregunta estrellas = new Pregunta();
+        estrellas.setIdPregunta(11L);
+        estrellas.setTipo("ESCALA");
+        estrellas.setNumeroRespuestas(5);
+        when(preguntaRepository.findById(11L)).thenReturn(Optional.of(estrellas));
+        OpcionRespuestaRequestDTO seis = respuesta(3, null, SERVICIO);
+        seis.setValorescala(6);
+
+        assertThatThrownBy(() -> guardar(List.of(seis), null))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCodigo()).isEqualTo(CodigoError.DATOS_INVALIDOS));
+        verify(opcionRespuestaRepository, never()).save(any());
     }
 
     @ParameterizedTest
@@ -109,7 +174,7 @@ class OpcionRespuestaServiceImplTest {
     void sinQrNoSeValoraUnEmprendimientoNoPublicado(String estado) {
         when(emprendimientosRepository.findById(3)).thenReturn(Optional.of(emprendimiento(estado)));
 
-        assertThatThrownBy(() -> servicio.save(List.of(respuesta(3, null, SERVICIO)), null))
+        assertThatThrownBy(() -> guardar(List.of(respuesta(3, null, SERVICIO)), null))
                 .isInstanceOf(RecursoNoEncontradoException.class);
         verifyNoInteractions(opcionRespuestaRepository);
     }
@@ -157,7 +222,7 @@ class OpcionRespuestaServiceImplTest {
         when(qrService.resolverToken(TOKEN)).thenThrow(new BusinessException(HttpStatus.GONE,
                 CodigoError.QR_NO_DISPONIBLE, "Este código QR ya no está disponible"));
 
-        assertThatThrownBy(() -> servicio.save(List.of(respuesta(3, TOKEN, SERVICIO)), null))
+        assertThatThrownBy(() -> guardar(List.of(respuesta(3, TOKEN, SERVICIO)), null))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.GONE));
         verifyNoInteractions(opcionRespuestaRepository);
@@ -165,10 +230,10 @@ class OpcionRespuestaServiceImplTest {
 
     @Test
     void unaValoracionVaciaDa400DatosInvalidos() {
-        assertThatThrownBy(() -> servicio.save(List.of(), null))
+        assertThatThrownBy(() -> guardar(List.of(), null))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getCodigo()).isEqualTo(CodigoError.DATOS_INVALIDOS));
-        assertThatThrownBy(() -> servicio.save(null, null)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> guardar(null, null)).isInstanceOf(BusinessException.class);
         verifyNoInteractions(opcionRespuestaRepository);
     }
 
@@ -176,7 +241,7 @@ class OpcionRespuestaServiceImplTest {
     void unEmprendimientoInexistenteDa404EnLugarDe500() {
         when(emprendimientosRepository.findById(3)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> servicio.save(List.of(respuesta(3, null, SERVICIO)), null))
+        assertThatThrownBy(() -> guardar(List.of(respuesta(3, null, SERVICIO)), null))
                 .isInstanceOf(RecursoNoEncontradoException.class);
     }
 
@@ -187,13 +252,13 @@ class OpcionRespuestaServiceImplTest {
         OpcionRespuestaRequestDTO anexa = respuesta(3, null, SERVICIO);
         anexa.setIdRespuesta(1);
 
-        assertThatThrownBy(() -> servicio.save(List.of(anexa), null)).isInstanceOf(NoAutenticadoException.class);
+        assertThatThrownBy(() -> guardar(List.of(anexa), null)).isInstanceOf(NoAutenticadoException.class);
         verifyNoInteractions(opcionRespuestaRepository, respuestaRepository);
     }
 
     @Test
     void sinSesionNoSeCreaUnaAutoevaluacion() {
-        assertThatThrownBy(() -> servicio.save(List.of(autoevaluacion(3, 40)), null))
+        assertThatThrownBy(() -> guardar(List.of(autoevaluacion(3, 40)), null))
                 .isInstanceOf(NoAutenticadoException.class);
         verifyNoInteractions(opcionRespuestaRepository);
     }
@@ -202,7 +267,7 @@ class OpcionRespuestaServiceImplTest {
     void otroEmprendedorNoCreaUnaAutoevaluacionAjena() {
         when(emprendimientosRepository.findById(3)).thenReturn(Optional.of(emprendimiento("PUBLICADO")));
 
-        assertThatThrownBy(() -> servicio.save(List.of(autoevaluacion(3, 40)), sesion(9, "EMPRENDEDOR")))
+        assertThatThrownBy(() -> guardar(List.of(autoevaluacion(3, 40)), sesion(9, "EMPRENDEDOR")))
                 .isInstanceOf(AccesoDenegadoException.class);
         verifyNoInteractions(opcionRespuestaRepository, respuestaRepository);
     }
@@ -212,7 +277,7 @@ class OpcionRespuestaServiceImplTest {
         prepararGuardado("PUBLICADO");
         when(respuestaRepository.findById(40)).thenReturn(Optional.of(cabecera(3, false)));
 
-        assertThat(servicio.save(List.of(autoevaluacion(3, 40)), sesion(7, "EMPRENDEDOR"))).hasSize(1);
+        assertThat(guardar(List.of(autoevaluacion(3, 40)), sesion(7, "EMPRENDEDOR"))).hasSize(1);
     }
 
     @Test
@@ -220,7 +285,7 @@ class OpcionRespuestaServiceImplTest {
         prepararGuardado("EN_REVISION");
         when(respuestaRepository.findById(40)).thenReturn(Optional.of(cabecera(3, false)));
 
-        assertThat(servicio.save(List.of(autoevaluacion(3, 40)), sesion(2, "ADMINISTRADOR"))).hasSize(1);
+        assertThat(guardar(List.of(autoevaluacion(3, 40)), sesion(2, "ADMINISTRADOR"))).hasSize(1);
     }
 
     @Test
@@ -257,15 +322,125 @@ class OpcionRespuestaServiceImplTest {
         when(emprendimientosRepository.findById(3)).thenReturn(Optional.of(emprendimiento("PUBLICADO")));
         when(respuestaRepository.findById(40)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> servicio.save(List.of(autoevaluacion(3, 40)), sesion(7, "EMPRENDEDOR")))
+        assertThatThrownBy(() -> guardar(List.of(autoevaluacion(3, 40)), sesion(7, "EMPRENDEDOR")))
                 .isInstanceOf(RecursoNoEncontradoException.class);
     }
 
     // ------------------------------------------------------------------ utilidades
 
+    // ------------------------------------------------------------------ preguntas del formulario y límite
+
+    @Test
+    void unaSolaPreguntaQueNoEsLaObligatoriaSeRechaza() {
+
+        assertDatosInvalidos(List.of(conPregunta(respuesta(3, null, SERVICIO), 12)),
+                "Falta la pregunta 11, que es obligatoria");
+    }
+
+    @Test
+    void unaPreguntaRepetidaSeRechaza() {
+        List<OpcionRespuestaRequestDTO> diez = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            diez.add(respuesta(3, TOKEN, SERVICIO));
+        }
+
+        assertDatosInvalidos(diez, "La pregunta 11 está repetida");
+        verifyNoInteractions(qrService);
+    }
+
+    @Test
+    void unaPreguntaDeOtroFormularioSeRechaza() {
+
+        assertDatosInvalidos(List.of(respuesta(3, null, SERVICIO), conPregunta(respuesta(3, null, SERVICIO), 99)),
+                "La pregunta 99 no pertenece al formulario EVALUACION_SERVICIO");
+    }
+
+    @Test
+    void unaObligatoriaSinCalificacionSeRechaza() {
+        OpcionRespuestaRequestDTO vacia = respuesta(3, null, SERVICIO);
+        vacia.setValorescala(null);
+
+        assertDatosInvalidos(List.of(vacia), "La pregunta 11 es obligatoria");
+    }
+
+    @Test
+    void laPreguntaOpcionalSePuedeOmitirOEnviarSinValor() {
+        prepararGuardado("PUBLICADO");
+        OpcionRespuestaRequestDTO opcionalSinValor = conPregunta(respuesta(3, null, SERVICIO), 12);
+        opcionalSinValor.setValorescala(null);
+
+        assertThat(guardar(List.of(respuesta(3, null, SERVICIO), opcionalSinValor), null)).hasSize(2);
+    }
+
+    @Test
+    void alSuperarElLimiteDa429SinGuardar() {
+        when(emprendimientosRepository.findById(3)).thenReturn(Optional.of(emprendimiento("PUBLICADO")));
+        when(limiteValoraciones.permitir(IP, 3)).thenReturn(false);
+
+        assertThatThrownBy(() -> guardar(List.of(respuesta(3, null, SERVICIO)), null))
+                .isInstanceOfSatisfying(BusinessException.class, e -> {
+                    assertThat(e.getStatus().value()).isEqualTo(429);
+                    assertThat(e.getCodigo()).isEqualTo(CodigoError.DEMASIADAS_SOLICITUDES);
+                });
+        verify(opcionRespuestaRepository, never()).save(any());
+    }
+
+    @Test
+    void laAutoevaluacionDelDuenoNoCuentaParaElLimite() {
+        prepararGuardado("PUBLICADO");
+        when(respuestaRepository.findById(40)).thenReturn(Optional.of(cabecera(3, false)));
+
+        guardar(List.of(autoevaluacion(3, 40)), sesion(7, "EMPRENDEDOR"));
+
+        verify(limiteValoraciones, never()).permitir(any(), any());
+    }
+
+    private void assertDatosInvalidos(List<OpcionRespuestaRequestDTO> respuestas, String mensaje) {
+        assertThatThrownBy(() -> guardar(respuestas, null))
+                .isInstanceOfSatisfying(com.example.eureka.shared.exception.DatosInvalidosException.class, e -> {
+                    assertThat(e.getCodigo()).isEqualTo(CodigoError.DATOS_INVALIDOS);
+                    assertThat(e.getErrores()).extracting(er -> er.mensaje()).contains(mensaje);
+                });
+        verify(opcionRespuestaRepository, never()).save(any());
+        verify(limiteValoraciones, never()).permitir(any(), any());
+    }
+
+    private List<OpcionRespuestaDTO> guardar(List<OpcionRespuestaRequestDTO> respuestas, CustomUserDetails usuario) {
+        return servicio.save(respuestas, usuario, IP);
+    }
+
+    private static OpcionRespuestaRequestDTO conPregunta(OpcionRespuestaRequestDTO dto, int idPregunta) {
+        dto.setIdsPregunta(idPregunta);
+        return dto;
+    }
+
+    private static com.example.eureka.formulario.domain.model.Formulario formulario(String tipo) {
+        com.example.eureka.formulario.domain.model.Formulario formulario =
+                new com.example.eureka.formulario.domain.model.Formulario();
+        formulario.getFormularioPreguntas().add(enFormulario(formulario, 11, 1, true));
+        formulario.getFormularioPreguntas().add(enFormulario(formulario, 12, 2, false));
+        return formulario;
+    }
+
+    private static com.example.eureka.formulario.domain.model.FormularioPregunta enFormulario(
+            com.example.eureka.formulario.domain.model.Formulario formulario, long idPregunta, int orden,
+            boolean obligatoria) {
+        Pregunta pregunta = new Pregunta();
+        pregunta.setIdPregunta(idPregunta);
+        pregunta.setTipo("ESCALA");
+        pregunta.setNumeroRespuestas(5);
+        com.example.eureka.formulario.domain.model.FormularioPregunta fp =
+                new com.example.eureka.formulario.domain.model.FormularioPregunta();
+        fp.setFormulario(formulario);
+        fp.setPregunta(pregunta);
+        fp.setOrden(orden);
+        fp.setObligatoria(obligatoria);
+        return fp;
+    }
+
     private void assertSolicitudInvalida(List<OpcionRespuestaRequestDTO> respuestas, CustomUserDetails usuario,
                                          String mensaje) {
-        assertThatThrownBy(() -> servicio.save(respuestas, usuario))
+        assertThatThrownBy(() -> guardar(respuestas, usuario))
                 .isInstanceOfSatisfying(BusinessException.class, e -> {
                     assertThat(e.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
                     assertThat(e.getCodigo()).isEqualTo(CodigoError.SOLICITUD_INVALIDA);
@@ -276,12 +451,23 @@ class OpcionRespuestaServiceImplTest {
     }
 
     private void prepararGuardado(String estado) {
+        prepararGuardado(estado, null);
+    }
+
+    private void prepararGuardado(String estado, String subTipo) {
         Pregunta pregunta = new Pregunta();
         pregunta.setIdPregunta(11L);
         Respuesta cabecera = new Respuesta();
         cabecera.setId(40);
-        when(emprendimientosRepository.findById(3)).thenReturn(Optional.of(emprendimiento(estado)));
-        when(preguntaRepository.findById(11L)).thenReturn(Optional.of(pregunta));
+        Emprendimientos emprendimiento = emprendimiento(estado);
+        if (subTipo != null) {
+            emprendimiento.setTiposEmprendimientos(tipo(subTipo));
+        }
+        when(emprendimientosRepository.findById(3)).thenReturn(Optional.of(emprendimiento));
+        org.mockito.Mockito.lenient().when(preguntaRepository.findById(11L)).thenReturn(Optional.of(pregunta));
+        Pregunta opcional = new Pregunta();
+        opcional.setIdPregunta(12L);
+        org.mockito.Mockito.lenient().when(preguntaRepository.findById(12L)).thenReturn(Optional.of(opcional));
         when(respuestaManager.obtenerRespuestaCabecera(any(), any(), any(), any()))
                 .thenReturn(new RespuestaManager.ResultadoCabeceras(cabecera, cabecera, null));
         when(opcionRespuestaRepository.save(any(OpcionRespuesta.class))).thenAnswer(inv -> {
@@ -289,6 +475,13 @@ class OpcionRespuestaServiceImplTest {
             guardada.setId(100);
             return guardada;
         });
+    }
+
+    private static com.example.eureka.general.domain.model.TiposEmprendimientos tipo(String subTipo) {
+        com.example.eureka.general.domain.model.TiposEmprendimientos tipo =
+                new com.example.eureka.general.domain.model.TiposEmprendimientos();
+        tipo.setSubTipo(subTipo);
+        return tipo;
     }
 
     private static Emprendimientos emprendimiento(String estado) {

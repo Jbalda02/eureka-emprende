@@ -21,7 +21,8 @@ public interface OpcionRespuestaService {
      * autoevaluación o respuestas sobre una cabecera existente. Reglas en docs/api/qr.md.
      *
      * @param usuario sesión actual; {@code null} para un visitante
+     * @param ip      dirección del cliente, para el límite de frecuencia de la valoración pública (429)
      */
-    List<OpcionRespuestaDTO> save(List<OpcionRespuestaRequestDTO> opcionRespuesta, CustomUserDetails usuario);
+    List<OpcionRespuestaDTO> save(List<OpcionRespuestaRequestDTO> opcionRespuesta, CustomUserDetails usuario, String ip);
 
     }

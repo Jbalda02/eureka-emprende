@@ -42,6 +42,6 @@ public class EmprendimientoQrController {
     /** Público: lo llama la página que abre el QR escaneado, sin sesión */
     @GetMapping("/{token}")
     public QrResolucionDTO resolver(@PathVariable String token) {
-        return new QrResolucionDTO(qrService.resolverToken(token));
+        return qrService.resolver(token);
     }
 }

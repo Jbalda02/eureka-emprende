@@ -3,6 +3,8 @@ package com.example.eureka.entrepreneurship.aplication.service;
 import com.example.eureka.entrepreneurship.domain.model.EmprendimientoQr;
 import com.example.eureka.entrepreneurship.domain.model.Emprendimientos;
 import com.example.eureka.entrepreneurship.domain.model.EstadoQr;
+import com.example.eureka.entrepreneurship.domain.model.TipoFormularioValoracion;
+import com.example.eureka.entrepreneurship.infrastructure.dto.response.QrResolucionDTO;
 import com.example.eureka.entrepreneurship.port.in.EmprendimientoQrService;
 import com.example.eureka.entrepreneurship.port.out.IEmprendimientoQrRepository;
 import com.example.eureka.shared.enums.EstadoEmprendimiento;
@@ -62,6 +64,18 @@ public class EmprendimientoQrServiceImpl implements EmprendimientoQrService {
     @Override
     @Transactional(readOnly = true)
     public Integer resolverToken(String token) {
+        return emprendimientoDelToken(token).getId();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public QrResolucionDTO resolver(String token) {
+        Emprendimientos emprendimiento = emprendimientoDelToken(token);
+        return new QrResolucionDTO(emprendimiento.getId(), TipoFormularioValoracion.para(emprendimiento),
+                emprendimiento.getNombreComercial());
+    }
+
+    private Emprendimientos emprendimientoDelToken(String token) {
         String normalizado = token == null ? "" : token.trim().toLowerCase(Locale.ROOT);
         if (!FORMATO_TOKEN.matcher(normalizado).matches()) {
             // No se consulta la base: un token que no es un UUID no puede existir
@@ -85,7 +99,7 @@ public class EmprendimientoQrServiceImpl implements EmprendimientoQrService {
             throw noDisponible(MENSAJE_QR_NO_DISPONIBLE);
         }
         RegistroOperacion.info(log, MODULO, "resolver", "resuelto", null, detalle(emprendimiento.getId()));
-        return emprendimiento.getId();
+        return emprendimiento;
     }
 
     @Override

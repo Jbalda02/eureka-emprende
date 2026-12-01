@@ -67,6 +67,11 @@ services:
       - FRONTEND_BASE_URL=${FRONTEND_BASE_URL:-http://localhost:${FRONTEND_PORT:-4200}}
       # Duracion maxima de la sesion desde el login, con renovaciones incluidas (RF-39)
       - SESION_DURACION_MAXIMA=${SESION_DURACION_MAXIMA:-12h}
+      # Limite de frecuencia de la valoracion publica (429 al superarlo)
+      - VALORACION_LIMITE_POR_IP=${VALORACION_LIMITE_POR_IP:-30}
+      - VALORACION_LIMITE_VENTANA_IP=${VALORACION_LIMITE_VENTANA_IP:-10m}
+      - VALORACION_LIMITE_POR_EMPRENDIMIENTO=${VALORACION_LIMITE_POR_EMPRENDIMIENTO:-10}
+      - VALORACION_LIMITE_VENTANA_EMPRENDIMIENTO=${VALORACION_LIMITE_VENTANA_EMPRENDIMIENTO:-1m}
     volumes:
       # Volumen persistente: los archivos sobreviven a recrear el contenedor (riesgo R9)
       - uploads_data:/app/uploads

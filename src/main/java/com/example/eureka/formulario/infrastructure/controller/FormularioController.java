@@ -39,9 +39,10 @@ public class FormularioController {
 
     @PostMapping("/save-opcion-respuesta")
     public ResponseEntity<List<OpcionRespuestaDTO>> save(@RequestBody List<OpcionRespuestaRequestDTO> opcionRespuestaDTO,
-                                                         @AuthenticationPrincipal CustomUserDetails usuario) {
+                                                         @AuthenticationPrincipal CustomUserDetails usuario,
+                                                         jakarta.servlet.http.HttpServletRequest request) {
         // Público para la valoración; la autoevaluación exige sesión del dueño o ADMINISTRADOR (lo valida el servicio)
-        return ResponseEntity.ok(opcionRespuestaService.save(opcionRespuestaDTO, usuario));
+        return ResponseEntity.ok(opcionRespuestaService.save(opcionRespuestaDTO, usuario, request.getRemoteAddr()));
     }
 
 

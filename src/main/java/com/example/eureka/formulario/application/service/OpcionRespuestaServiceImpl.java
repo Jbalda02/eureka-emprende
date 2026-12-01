@@ -3,6 +3,7 @@ package com.example.eureka.formulario.application.service;
 import com.example.eureka.autoevaluacion.port.out.IAutoevaluacionRepository;
 import com.example.eureka.entrepreneurship.aplication.service.AccesoEmprendimientos;
 import com.example.eureka.entrepreneurship.domain.model.Emprendimientos;
+import com.example.eureka.entrepreneurship.domain.model.TipoFormularioValoracion;
 import com.example.eureka.entrepreneurship.port.in.EmprendimientoQrService;
 import com.example.eureka.entrepreneurship.domain.model.OpcionRespuesta;
 import com.example.eureka.entrepreneurship.port.out.IEmprendimientosRepository;
@@ -17,6 +18,16 @@ import com.example.eureka.formulario.port.in.OpcionRespuestaService;
 import com.example.eureka.formulario.port.out.IOpcionRepository;
 import com.example.eureka.formulario.port.out.IOpcionRespuestaRepository;
 import com.example.eureka.shared.exception.BusinessException;
+import com.example.eureka.shared.exception.CodigoError;
+import com.example.eureka.shared.exception.RespuestaError;
+import com.example.eureka.formulario.domain.model.Formulario;
+import com.example.eureka.formulario.domain.model.FormularioPregunta;
+import com.example.eureka.formulario.port.out.IFormularioRepository;
+import org.springframework.http.HttpStatus;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.example.eureka.shared.exception.DatosInvalidosException;
 import com.example.eureka.shared.exception.RecursoNoEncontradoException;
 import com.example.eureka.shared.enums.EstadoEmprendimiento;
@@ -49,6 +60,8 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
     private final EmprendimientoQrService qrService;
     private final AccesoEmprendimientos accesoEmprendimientos;
     private final IAutoevaluacionRepository respuestaRepository;
+    private final IFormularioRepository formularioRepository;
+    private final LimiteValoracionesPublicas limiteValoraciones;
 
     /** Formularios que un visitante (sin sesión, con o sin QR) puede responder: las valoraciones */
     static final Set<String> TIPOS_VALORACION = Set.of("EVALUACION_SERVICIO", "EVALUACION_PRODUCTO");
@@ -57,8 +70,11 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
     static final String MENSAJE_MISMO_EMPRENDIMIENTO = "Todas las respuestas deben ser del mismo emprendimiento";
     static final String MENSAJE_MISMO_FORMULARIO = "Todas las respuestas deben ser del mismo formulario";
     static final String MENSAJE_TIPO_INVALIDO = "El tipo de formulario no es válido";
+    static final String MENSAJE_TIPO_NO_CORRESPONDE = "El formulario no corresponde al tipo del emprendimiento";
+    static final String TIPO_PREGUNTA_ESCALA = "ESCALA";
     static final String MENSAJE_CABECERA_AJENA = "La respuesta indicada no pertenece a este emprendimiento";
     static final String MENSAJE_ORIGEN_INVALIDO = "La valoración de origen no es válida";
+    static final String MENSAJE_DEMASIADAS = "Se recibieron demasiadas valoraciones en poco tiempo. Intenta nuevamente en unos minutos.";
     private static final String MODULO = "formularios";
 
     public OpcionRespuestaServiceImpl(IOpcionRespuestaRepository opcionRespuestaRepository,
@@ -69,7 +85,9 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
                                       EvaluacionEmprendimientoService evaluacionEmprendimientoService,
                                       EmprendimientoQrService qrService,
                                       AccesoEmprendimientos accesoEmprendimientos,
-                                      IAutoevaluacionRepository respuestaRepository) {
+                                      IAutoevaluacionRepository respuestaRepository,
+                                      IFormularioRepository formularioRepository,
+                                      LimiteValoracionesPublicas limiteValoraciones) {
         this.opcionRespuestaRepository = opcionRespuestaRepository;
         this.emprendimientosRepository = emprendimientosRepository;
         this.opcionRepository = opcionRepository;
@@ -79,6 +97,8 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
         this.qrService = qrService;
         this.accesoEmprendimientos = accesoEmprendimientos;
         this.respuestaRepository = respuestaRepository;
+        this.formularioRepository = formularioRepository;
+        this.limiteValoraciones = limiteValoraciones;
     }
 
     @Override
@@ -132,8 +152,8 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
 
     @Override
     @Transactional
-    public List<OpcionRespuestaDTO> save(List<OpcionRespuestaRequestDTO> ls, CustomUserDetails usuario) {
-        Emprendimientos emp = validar(ls, usuario);
+    public List<OpcionRespuestaDTO> save(List<OpcionRespuestaRequestDTO> ls, CustomUserDetails usuario, String ip) {
+        Emprendimientos emp = validar(ls, usuario, ip);
         List<OpcionRespuestaDTO> opcionRespuestaDTOs = new ArrayList<>();
         List<OpcionRespuesta> respuestasGuardadas = new ArrayList<>();
         double sumaValores = 0;
@@ -146,6 +166,7 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
 
             Pregunta p = preguntaRepository.findById(opcionRespuesta.getIdsPregunta().longValue())
                     .orElseThrow(() -> new RecursoNoEncontradoException("Pregunta no encontrada"));
+            validarEscala(p, opcionRespuesta.getValorescala());
 
             // AQUÍ ES DONDE ANTES TENÍAS TODO EL BLOQUE GIGANTE DE CABECERAS
             RespuestaManager.ResultadoCabeceras resultado = respuestaManager.obtenerRespuestaCabecera(
@@ -226,7 +247,7 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
      *       emprendimiento.</li>
      * </ul>
      */
-    private Emprendimientos validar(List<OpcionRespuestaRequestDTO> ls, CustomUserDetails usuario) {
+    private Emprendimientos validar(List<OpcionRespuestaRequestDTO> ls, CustomUserDetails usuario, String ip) {
         if (ls == null || ls.isEmpty() || ls.stream().anyMatch(Objects::isNull)) {
             throw new DatosInvalidosException(null, "La valoración no contiene respuestas");
         }
@@ -257,13 +278,15 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
         if (TIPO_AUTOEVALUACION.equals(tipo) || conCabecera) {
             return validarDelDueno(ls, idEmprendimiento, tokenQr, usuario);
         }
-        return validarValoracionPublica(idEmprendimiento, tipo, tokenQr);
+        return validarValoracionPublica(ls, idEmprendimiento, tipo, tokenQr, ip);
     }
 
-    private Emprendimientos validarValoracionPublica(Integer idEmprendimiento, String tipo, String tokenQr) {
+    private Emprendimientos validarValoracionPublica(List<OpcionRespuestaRequestDTO> ls, Integer idEmprendimiento,
+                                                     String tipo, String tokenQr, String ip) {
         if (!TIPOS_VALORACION.contains(tipo)) {
             throw new BusinessException(MENSAJE_TIPO_INVALIDO);
         }
+        validarPreguntasDelFormulario(ls, tipo, idEmprendimiento);
         if (tokenQr != null && !idEmprendimiento.equals(qrService.resolverToken(tokenQr))) {
             RegistroOperacion.warn(log, "qr", "validar_valoracion", "respuestas_incompatibles", null,
                     "emprendimientoId=" + idEmprendimiento);
@@ -277,7 +300,103 @@ public class OpcionRespuestaServiceImpl implements OpcionRespuestaService {
                     "emprendimientoId=" + idEmprendimiento);
             throw new RecursoNoEncontradoException("Emprendimiento no encontrado");
         }
+        // T4.3: el formulario debe ser el del tipo del emprendimiento (producto o servicio)
+        if (!TipoFormularioValoracion.para(emprendimiento).equals(tipo)) {
+            RegistroOperacion.warn(log, MODULO, "guardar_valoracion", "formulario_no_corresponde", null,
+                    "emprendimientoId=" + idEmprendimiento);
+            throw new BusinessException(MENSAJE_TIPO_NO_CORRESPONDE);
+        }
+        // Al final: solo cuentan las valoraciones que pasaron todas las reglas
+        if (!limiteValoraciones.permitir(ip, idEmprendimiento)) {
+            RegistroOperacion.warn(log, MODULO, "guardar_valoracion", "limite_superado", null,
+                    "emprendimientoId=" + idEmprendimiento);
+            throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS, CodigoError.DEMASIADAS_SOLICITUDES,
+                    MENSAJE_DEMASIADAS);
+        }
         return emprendimiento;
+    }
+
+    /**
+     * La valoración pública trae exactamente las preguntas de su formulario: cada una una sola vez, ninguna de
+     * otro formulario y todas las obligatorias (las opcionales se pueden omitir). Así nadie fija el promedio
+     * mandando una sola pregunta o la misma repetida. Todos los errores juntos: 400 DATOS_INVALIDOS
+     */
+    private void validarPreguntasDelFormulario(List<OpcionRespuestaRequestDTO> ls, String tipo, Integer idEmprendimiento) {
+        Formulario formulario = formularioRepository.findByTipoFormularioNombre(tipo)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Formulario no encontrado para el tipo: " + tipo));
+        Map<Long, FormularioPregunta> delFormulario = new LinkedHashMap<>();
+        formulario.getFormularioPreguntas().stream()
+                .filter(fp -> fp.getPregunta() != null)
+                .sorted(Comparator.comparing(fp -> fp.getOrden() == null ? Integer.MAX_VALUE : fp.getOrden()))
+                .forEach(fp -> delFormulario.put(fp.getPregunta().getIdPregunta(), fp));
+
+        List<RespuestaError.ErrorDeCampo> errores = new ArrayList<>();
+        Set<Long> vistas = new HashSet<>();
+        for (OpcionRespuestaRequestDTO r : ls) {
+            long id = r.getIdsPregunta().longValue();
+            FormularioPregunta fp = delFormulario.get(id);
+            if (fp == null) {
+                errores.add(new RespuestaError.ErrorDeCampo("idsPregunta",
+                        "La pregunta " + id + " no pertenece al formulario " + tipo));
+                continue;
+            }
+            if (!vistas.add(id)) {
+                errores.add(new RespuestaError.ErrorDeCampo("idsPregunta", "La pregunta " + id + " está repetida"));
+                continue;
+            }
+            Pregunta pregunta = fp.getPregunta();
+            boolean obligatoria = !Boolean.FALSE.equals(fp.getObligatoria());
+            boolean conOpciones = r.getIdsOpciones() != null && !r.getIdsOpciones().isEmpty();
+            if (TIPO_PREGUNTA_ESCALA.equalsIgnoreCase(pregunta.getTipo())) {
+                if (conOpciones) {
+                    errores.add(new RespuestaError.ErrorDeCampo("idsOpciones",
+                            "La pregunta " + id + " no admite opciones"));
+                }
+                if (obligatoria && r.getValorescala() == null) {
+                    errores.add(new RespuestaError.ErrorDeCampo("valorescala",
+                            "La pregunta " + id + " es obligatoria"));
+                }
+            } else {
+                Set<Long> validas = new HashSet<>();
+                if (pregunta.getOpciones() != null) {
+                    pregunta.getOpciones().forEach(o -> validas.add(o.getIdOpcion()));
+                }
+                if (conOpciones && r.getIdsOpciones().stream().anyMatch(o -> o == null || !validas.contains(o.longValue()))) {
+                    errores.add(new RespuestaError.ErrorDeCampo("idsOpciones",
+                            "Hay opciones que no pertenecen a la pregunta " + id));
+                }
+                if (obligatoria && !conOpciones) {
+                    errores.add(new RespuestaError.ErrorDeCampo("idsOpciones",
+                            "La pregunta " + id + " es obligatoria"));
+                }
+            }
+        }
+        delFormulario.forEach((id, fp) -> {
+            if (!Boolean.FALSE.equals(fp.getObligatoria()) && !vistas.contains(id)) {
+                errores.add(new RespuestaError.ErrorDeCampo("idsPregunta",
+                        "Falta la pregunta " + id + ", que es obligatoria"));
+            }
+        });
+        if (!errores.isEmpty()) {
+            RegistroOperacion.warn(log, MODULO, "guardar_valoracion", "preguntas_invalidas", null,
+                    "emprendimientoId=" + idEmprendimiento);
+            throw new DatosInvalidosException(errores.stream().distinct().toList());
+        }
+    }
+
+    /**
+     * Caso 1 del análisis de valores límite: una calificación fuera de la escala de la pregunta se rechaza
+     * antes de guardar (400), así el promedio de una valoración siempre queda en [1, 5]
+     */
+    static void validarEscala(Pregunta pregunta, Integer valor) {
+        if (valor == null || pregunta == null || !TIPO_PREGUNTA_ESCALA.equalsIgnoreCase(pregunta.getTipo())
+                || pregunta.getNumeroRespuestas() == null) {
+            return;
+        }
+        if (valor < 1 || valor > pregunta.getNumeroRespuestas()) {
+            throw new DatosInvalidosException("valorescala", "La calificación de la pregunta "
+                    + pregunta.getIdPregunta() + " debe estar entre 1 y " + pregunta.getNumeroRespuestas());
+        }
     }
 
     private Emprendimientos validarDelDueno(List<OpcionRespuestaRequestDTO> ls, Integer idEmprendimiento,

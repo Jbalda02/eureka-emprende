@@ -14,6 +14,13 @@ public interface AutoevaluacionService {
 
     Respuesta findById(Long idRespuesta);
 
+    /**
+     * RF-08: resultado interpretado de una autoevaluación (dimensiones, etapa y brechas). Dueño o
+     * ADMINISTRADOR (403 si es ajena), 404 si no existe, 400 si el id no es de una autoevaluación
+     */
+    com.example.eureka.autoevaluacion.infrastructure.dto.ResultadoAutoevaluacionDTO obtenerResultado(
+            Integer idAutoevaluacion, Integer idUsuario, boolean esAdministrador);
+
     Page<ListadoAutoevaluacionDTO> listarAutoevaluaciones(Pageable pageable);
 
     /** Solo las autoevaluaciones de los emprendimientos del usuario */

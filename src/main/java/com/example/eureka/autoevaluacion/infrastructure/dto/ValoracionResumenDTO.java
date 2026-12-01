@@ -7,6 +7,16 @@ public class ValoracionResumenDTO {
     private LocalDateTime fechaValoracion;
     private String tipoFormulario;
     private Double promedio;
+    /** T4.4: QR, ENLACE o null (valoraciones anteriores al Sprint 4) */
+    private String canalOrigen;
+
+    public String getCanalOrigen() {
+        return canalOrigen;
+    }
+
+    public void setCanalOrigen(String canalOrigen) {
+        this.canalOrigen = canalOrigen;
+    }
 
     // Getters y setters
     public Integer getIdValoracion() {

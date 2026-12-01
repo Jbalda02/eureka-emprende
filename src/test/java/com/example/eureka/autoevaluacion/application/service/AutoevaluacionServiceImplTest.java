@@ -17,8 +17,19 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
+import com.example.eureka.autoevaluacion.infrastructure.dto.ResultadoAutoevaluacionDTO;
+import com.example.eureka.entrepreneurship.domain.model.OpcionRespuesta;
+import com.example.eureka.formulario.domain.model.Pregunta;
+import com.example.eureka.formulario.port.out.IOpcionRespuestaRepository;
+import com.example.eureka.parametros.port.in.ParametrosService;
+import com.example.eureka.shared.exception.BusinessException;
+import com.example.eureka.shared.exception.CodigoError;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,12 +49,17 @@ class AutoevaluacionServiceImplTest {
     private OpcionRespuestaService opcionRespuestaService;
     @Mock
     private ValoracionCalculator valoracionCalculator;
+    @Mock
+    private IOpcionRespuestaRepository opcionRespuestaRepository;
+    @Mock
+    private ParametrosService parametrosService;
 
     private AutoevaluacionServiceImpl servicio;
 
     @BeforeEach
     void setUp() {
-        servicio = new AutoevaluacionServiceImpl(repositorio, opcionRespuestaService, valoracionCalculator);
+        servicio = new AutoevaluacionServiceImpl(repositorio, opcionRespuestaService, valoracionCalculator,
+                opcionRespuestaRepository, parametrosService);
     }
 
     @Test
@@ -87,6 +103,80 @@ class AutoevaluacionServiceImplTest {
 
         verify(repositorio).findAllByEsAutoEvaluacionTrueAndEmprendimientos_Usuarios_Id(7, PAGINA);
         verify(repositorio, never()).findAllByEsAutoEvaluacionTrue(any());
+    }
+
+    // ------------------------------------------------------------------ resultado (RF-08)
+
+    @Test
+    void elDuenoObtieneElResultadoConDimensionesYBrechas() {
+        Respuesta autoeval = autoevaluacionDe(7);
+        Respuesta valoracion = new Respuesta();
+        valoracion.setId(24);
+        valoracion.setCanalOrigen("QR");
+        autoeval.setRespuesta(valoracion);
+        when(repositorio.findById(5)).thenReturn(Optional.of(autoeval));
+        when(opcionRespuestaRepository.findByRespuestaId(5)).thenReturn(List.of());
+        when(opcionRespuestaRepository.findByRespuestaId(24)).thenReturn(List.of(estrellas(1, 1), estrellas(2, 3)));
+        when(parametrosService.umbralAutoevaluacion()).thenReturn(new BigDecimal("2.0"));
+
+        ResultadoAutoevaluacionDTO resultado = servicio.obtenerResultado(5, 7, false);
+
+        assertThat(resultado.valoracionOrigen().canalOrigen()).isEqualTo("QR");
+        assertThat(resultado.valoracionOrigen().promedio()).isEqualByComparingTo("2.00");
+        assertThat(resultado.etapa().codigo()).isEqualTo("EN_DESARROLLO");
+        assertThat(resultado.dimensiones()).hasSize(2);
+        assertThat(resultado.brechas()).extracting(ResultadoAutoevaluacionDTO.Dimension::idPregunta).containsExactly(1);
+    }
+
+    @Test
+    void unAdministradorObtieneElResultadoDeCualquierAutoevaluacion() {
+        when(repositorio.findById(5)).thenReturn(Optional.of(autoevaluacionDe(7)));
+        when(opcionRespuestaRepository.findByRespuestaId(5)).thenReturn(List.of());
+        when(parametrosService.umbralAutoevaluacion()).thenReturn(new BigDecimal("2.0"));
+
+        ResultadoAutoevaluacionDTO resultado = servicio.obtenerResultado(5, 2, true);
+
+        assertThat(resultado.valoracionOrigen()).isNull();
+        assertThat(resultado.dimensiones()).isEmpty();
+    }
+
+    @Test
+    void otroEmprendedorNoObtieneElResultado() {
+        when(repositorio.findById(5)).thenReturn(Optional.of(autoevaluacionDe(7)));
+
+        assertThatThrownBy(() -> servicio.obtenerResultado(5, 9, false)).isInstanceOf(AccesoDenegadoException.class);
+        verify(opcionRespuestaRepository, never()).findByRespuestaId(any());
+    }
+
+    @Test
+    void elResultadoDeUnaAutoevaluacionInexistenteDa404() {
+        when(repositorio.findById(99)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.obtenerResultado(99, 7, false))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
+    @Test
+    void elIdDeUnaValoracionNoTieneResultadoDeAutoevaluacion() {
+        Respuesta valoracion = autoevaluacionDe(7);
+        valoracion.setEsAutoEvaluacion(false);
+        when(repositorio.findById(5)).thenReturn(Optional.of(valoracion));
+
+        assertThatThrownBy(() -> servicio.obtenerResultado(5, 7, false))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCodigo()).isEqualTo(CodigoError.SOLICITUD_INVALIDA));
+    }
+
+    private static OpcionRespuesta estrellas(long idPregunta, int valor) {
+        Pregunta pregunta = new Pregunta();
+        pregunta.setIdPregunta(idPregunta);
+        pregunta.setPregunta("Criterio " + idPregunta);
+        pregunta.setTipo("ESCALA");
+        pregunta.setNumeroRespuestas(5);
+        OpcionRespuesta respuesta = new OpcionRespuesta();
+        respuesta.setPregunta(pregunta);
+        respuesta.setValorescala(valor);
+        return respuesta;
     }
 
     private static Respuesta autoevaluacionDe(int idDueno) {

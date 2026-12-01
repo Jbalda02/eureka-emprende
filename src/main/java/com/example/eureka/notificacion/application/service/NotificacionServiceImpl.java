@@ -133,6 +133,21 @@ public class NotificacionServiceImpl implements NotificacionService {
 
 
     @Override
+    @Transactional
+    public Notificacion crearSolicitudAutoevaluacion(
+            Integer usuarioId,
+            String titulo,
+            String mensaje,
+            Integer idValoracion,
+            Integer emprendimientoId,
+            Map<String, Object> metadata) {
+        Notificacion notificacion = crearNotificacionBase(usuarioId, "AUTOEVALUACION_REQUERIDA", titulo, mensaje,
+                idValoracion != null ? idValoracion.toString() : "", emprendimientoId, null, metadata);
+        notificacion.setIdValoracion(idValoracion);
+        return notificacionRepository.save(notificacion);
+    }
+
+    @Override
     public NotificacionDTO obtenerNotificacionPorId(Integer id) {
         Optional<Notificacion> notificacion = notificacionRepository.findById(id);
         return notificacion.map(this::toDTO).orElse(null);

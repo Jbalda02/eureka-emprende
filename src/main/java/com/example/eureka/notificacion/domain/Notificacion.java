@@ -58,6 +58,10 @@ public class Notificacion {
     @JoinColumn(name = "id_solicitud")
     private SolicitudAprobacion solicitud;
 
+    /** RF-10: valoración que originó la notificación (columna heredada notificaciones.id_valoracion) */
+    @Column(name = "id_valoracion")
+    private Integer idValoracion;
+
     @Column(name = "leida")
     private Boolean leida = false;
 

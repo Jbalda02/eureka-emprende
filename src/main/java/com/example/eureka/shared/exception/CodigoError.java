@@ -44,6 +44,8 @@ public final class CodigoError {
     public static final String SESION_NO_RENOVABLE = "SESION_NO_RENOVABLE";
     /** 410: el código QR existe pero no se puede usar (QR no activo o emprendimiento no publicado; RF-06) */
     public static final String QR_NO_DISPONIBLE = "QR_NO_DISPONIBLE";
+    /** 429: se superó un límite de frecuencia (hoy, el de las valoraciones públicas) */
+    public static final String DEMASIADAS_SOLICITUDES = "DEMASIADAS_SOLICITUDES";
 
     private CodigoError() {
     }

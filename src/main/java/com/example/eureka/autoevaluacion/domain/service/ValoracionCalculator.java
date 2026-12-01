@@ -14,18 +14,11 @@ public class ValoracionCalculator {
     private final IOpcionRespuestaRepository opcionRespuestaRepository;
 
     public Double calcularPromedioValoracion(Integer idRespuestaValoracion) {
-        List<OpcionRespuesta> opciones = opcionRespuestaRepository
-                .findByRespuestaId(idRespuestaValoracion);
-
-        double suma = opciones.stream()
-                .filter(o -> o.getValorescala() != null)
-                .mapToDouble(OpcionRespuesta::getValorescala)
-                .sum();
-
-        long cantidad = opciones.stream()
-                .filter(o -> o.getValorescala() != null)
-                .count();
-
-        return cantidad > 0 ? suma / cantidad : 0.0;
+        // Mismo cálculo que el disparo de la autoevaluación: solo preguntas de estrellas (RF-10).
+        // Sin respuestas de estrellas devuelve 0.0, como antes
+        List<OpcionRespuesta> opciones = opcionRespuestaRepository.findByRespuestaId(idRespuestaValoracion);
+        return PromedioValoracion.calcular(opciones)
+                .map(p -> p.setScale(2, java.math.RoundingMode.HALF_UP).doubleValue())
+                .orElse(0.0);
     }
 }

@@ -48,6 +48,12 @@ public class RespuestaManager {
                     cabeceraValoracion.setFormulario(fm);
                     cabeceraValoracion.setEsAutoEvaluacion(false);
                     cabeceraValoracion.setFechaRespuesta(LocalDateTime.now());
+                    // T4.4: con token llegó por el QR; sin token, por el enlace de la ficha pública
+                    if (OpcionRespuestaServiceImpl.TIPOS_VALORACION.contains(tipo)) {
+                        boolean conToken = opcionRespuesta.getTokenQr() != null
+                                && !opcionRespuesta.getTokenQr().isBlank();
+                        cabeceraValoracion.setCanalOrigen(conToken ? Respuesta.CANAL_QR : Respuesta.CANAL_ENLACE);
+                    }
 
                     cabeceraValoracion = autoevaluacionRepository.save(cabeceraValoracion);
                 }

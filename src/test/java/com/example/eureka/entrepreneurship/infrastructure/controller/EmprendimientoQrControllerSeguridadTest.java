@@ -40,6 +40,7 @@ import static org.hamcrest.Matchers.hasLength;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -160,7 +161,23 @@ class EmprendimientoQrControllerSeguridadTest {
 
         mockMvc.perform(get("/v1/qr/" + TOKEN))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.idEmprendimiento").value(3));
+                .andExpect(jsonPath("$.idEmprendimiento").value(3))
+                .andExpect(jsonPath("$.tipoFormulario").value("EVALUACION_SERVICIO"))
+                .andExpect(jsonPath("$.nombreComercial").value("Emprendimiento 3"));
+    }
+
+    @Test
+    void elTokenDeUnEmprendimientoDeProductoResuelveAlFormularioDeProducto() throws Exception {
+        Emprendimientos producto = emprendimiento("PUBLICADO");
+        com.example.eureka.general.domain.model.TiposEmprendimientos tipo =
+                new com.example.eureka.general.domain.model.TiposEmprendimientos();
+        tipo.setSubTipo("Producto");
+        producto.setTiposEmprendimientos(tipo);
+        when(qrRepository.findByTokenPublico(TOKEN)).thenReturn(Optional.of(qr(producto, EstadoQr.ACTIVO)));
+
+        mockMvc.perform(get("/v1/qr/" + TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipoFormulario").value("EVALUACION_PRODUCTO"));
     }
 
     @Test
@@ -243,7 +260,7 @@ class EmprendimientoQrControllerSeguridadTest {
 
     @Test
     void laValoracionYElFormularioSiguenSiendoPublicos() throws Exception {
-        when(opcionRespuestaService.save(any(), any())).thenReturn(List.of());
+        when(opcionRespuestaService.save(any(), any(), any())).thenReturn(List.of());
 
         mockMvc.perform(post("/v1/formularios/save-opcion-respuesta")
                         .contentType(MediaType.APPLICATION_JSON).content("[]"))
@@ -251,28 +268,41 @@ class EmprendimientoQrControllerSeguridadTest {
         mockMvc.perform(get("/v1/formularios/tipo/EVALUACION_SERVICIO"))
                 .andExpect(status().isOk());
         // Sin sesión el servicio recibe usuario null (y solo admite valoraciones públicas)
-        verify(opcionRespuestaService).save(any(), isNull());
+        verify(opcionRespuestaService).save(any(), isNull(), eq("127.0.0.1"));
     }
 
     @Test
     void conSesionElServicioRecibeAlUsuarioParaLaAutoevaluacion() throws Exception {
-        when(opcionRespuestaService.save(any(), any())).thenReturn(List.of());
+        when(opcionRespuestaService.save(any(), any(), any())).thenReturn(List.of());
 
         mockMvc.perform(post("/v1/formularios/save-opcion-respuesta").with(como(7, "EMPRENDEDOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("[]"))
                 .andExpect(status().isOk());
-        verify(opcionRespuestaService).save(any(), argThat(u -> u != null && u.getUsuario().getId() == 7));
+        verify(opcionRespuestaService).save(any(), argThat(u -> u != null && u.getUsuario().getId() == 7), any());
     }
 
     @Test
     void laAutoevaluacionSinSesionLlegaAlServicioQueResponde401() throws Exception {
-        when(opcionRespuestaService.save(any(), isNull()))
+        when(opcionRespuestaService.save(any(), isNull(), any()))
                 .thenThrow(new com.example.eureka.shared.exception.NoAutenticadoException("Usuario no autenticado"));
 
         mockMvc.perform(post("/v1/formularios/save-opcion-respuesta")
                         .contentType(MediaType.APPLICATION_JSON).content("[{\"tipoFormulario\":\"AUTOEVALUACION\"}]"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
+    }
+
+    @Test
+    void alSuperarElLimiteDeValoracionesResponde429ConSuCodigo() throws Exception {
+        when(opcionRespuestaService.save(any(), any(), any())).thenThrow(new com.example.eureka.shared.exception
+                .BusinessException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "DEMASIADAS_SOLICITUDES",
+                "Se recibieron demasiadas valoraciones en poco tiempo. Intenta nuevamente en unos minutos."));
+
+        mockMvc.perform(post("/v1/formularios/save-opcion-respuesta")
+                        .contentType(MediaType.APPLICATION_JSON).content("[]"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.codigo").value("DEMASIADAS_SOLICITUDES"));
     }
 
     // ------------------------------------------------------- utilidades
@@ -292,6 +322,7 @@ class EmprendimientoQrControllerSeguridadTest {
         emprendimiento.setId(3);
         emprendimiento.setUsuarios(dueno);
         emprendimiento.setEstadoEmprendimiento(estado);
+        emprendimiento.setNombreComercial("Emprendimiento 3");
         return emprendimiento;
     }
 

@@ -43,6 +43,13 @@ public class Respuesta {
     @Column(name = "es_autoevaluacion")
     private Boolean esAutoEvaluacion;
 
+    /** RF-07 (T4.4): canal de la valoración, QR o ENLACE; null en las anteriores y en las autoevaluaciones */
+    @Column(name = "canal_origen", length = 20)
+    private String canalOrigen;
+
+    public static final String CANAL_QR = "QR";
+    public static final String CANAL_ENLACE = "ENLACE";
+
 
 
 

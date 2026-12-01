@@ -17,6 +17,14 @@ public class DatosInvalidosException extends BusinessException {
         this.errores = List.of(new RespuestaError.ErrorDeCampo(campo, mensaje));
     }
 
+    /** Varios campos inválidos a la vez; el mensaje une los de cada campo con ". " */
+    public DatosInvalidosException(List<RespuestaError.ErrorDeCampo> errores) {
+        super(HttpStatus.BAD_REQUEST, CodigoError.DATOS_INVALIDOS, errores.stream()
+                .map(RespuestaError.ErrorDeCampo::mensaje).distinct()
+                .collect(java.util.stream.Collectors.joining(". ")));
+        this.errores = List.copyOf(errores);
+    }
+
     public List<RespuestaError.ErrorDeCampo> getErrores() {
         return errores;
     }

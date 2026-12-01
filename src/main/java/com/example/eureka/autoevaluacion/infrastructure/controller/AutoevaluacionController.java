@@ -39,6 +39,15 @@ public class AutoevaluacionController {
         return ResponseEntity.ok(PageResponseDTO.fromPage(page));
     }
 
+    /** RF-08: resultado por dimensión, etapa y brechas (solo lectura; dueño o ADMINISTRADOR) */
+    @GetMapping("/{idAutoevaluacion}/resultado")
+    public com.example.eureka.autoevaluacion.infrastructure.dto.ResultadoAutoevaluacionDTO obtenerResultado(
+            @PathVariable Integer idAutoevaluacion,
+            @AuthenticationPrincipal CustomUserDetails usuario) {
+        return autoevaluacionService.obtenerResultado(idAutoevaluacion, AccesoEmprendimientos.idDe(usuario),
+                AccesoEmprendimientos.esAdministrador(usuario));
+    }
+
     @GetMapping
     public ResponseEntity<PageResponseDTO<ListadoAutoevaluacionDTO>> listarAutoevaluaciones(
             @org.springdoc.core.annotations.ParameterObject Pageable pageable,
