@@ -122,6 +122,47 @@ class ContextoIaServiceImplTest {
         assertThat(c.emprendimientos()).extracting(ContextoEmprendimientoIa::idEmprendimiento).containsExactly(5);
     }
 
+    @Test
+    void elContextoIncluyeLosDatosDelNegocio() {
+        Emprendimientos e = emprendimiento(3, 7, null);
+        com.example.eureka.general.domain.model.TiposEmprendimientos tipo = new com.example.eureka.general.domain.model.TiposEmprendimientos();
+        tipo.setTipo("Emprendimiento");
+        tipo.setSubTipo("Servicio");
+        e.setTiposEmprendimientos(tipo);
+        com.example.eureka.general.domain.model.Ciudades ciudad = new com.example.eureka.general.domain.model.Ciudades();
+        ciudad.setNombreCiudad("Guayaquil");
+        e.setCiudades(ciudad);
+        e.setAnioCreacion(java.time.LocalDateTime.of(2023, 5, 1, 0, 0));
+        com.example.eureka.general.domain.model.Categorias categoria = new com.example.eureka.general.domain.model.Categorias();
+        categoria.setNombre("Alimentos y bebidas");
+        com.example.eureka.entrepreneurship.domain.model.EmprendimientoCategorias enlace = new com.example.eureka.entrepreneurship.domain.model.EmprendimientoCategorias();
+        enlace.setCategoria(categoria);
+        e.setEmprendimientoCategorias(List.of(enlace));
+        when(descripciones.findByEmprendimientoId(3)).thenReturn(List.of(
+                descripcion(1, "Café con gatos"), descripcion(3, "Gatos en adopción"), descripcion(4, "Universitarios"),
+                descripcion(2, "Nació en 2023")));
+
+        ContextoEmprendimientoIa c = servicio.contextoDeEmprendimiento(e);
+
+        assertThat(c.negocio().tipo()).isEqualTo("Emprendimiento - Servicio");
+        assertThat(c.negocio().ciudad()).isEqualTo("Guayaquil");
+        assertThat(c.negocio().anioCreacion()).isEqualTo(2023);
+        assertThat(c.negocio().categorias()).containsExactly("Alimentos y bebidas");
+        assertThat(c.negocio().oferta()).isEqualTo("Café con gatos");
+        assertThat(c.negocio().diferenciador()).isEqualTo("Gatos en adopción");
+        assertThat(c.negocio().publicoObjetivo()).isEqualTo("Universitarios");
+        assertThat(c.historia()).isEqualTo("Nació en 2023");
+    }
+
+    private static com.example.eureka.entrepreneurship.domain.model.DescripcionEmprendimiento descripcion(int pregunta, String respuesta) {
+        com.example.eureka.general.domain.model.Descripciones d = new com.example.eureka.general.domain.model.Descripciones();
+        d.setId(pregunta);
+        com.example.eureka.entrepreneurship.domain.model.DescripcionEmprendimiento r = new com.example.eureka.entrepreneurship.domain.model.DescripcionEmprendimiento();
+        r.setDescripciones(d);
+        r.setRespuesta(respuesta);
+        return r;
+    }
+
     private static Emprendimientos emprendimiento(int id, int idDueno, String foto) {
         Usuarios dueno = new Usuarios();
         dueno.setId(idDueno);

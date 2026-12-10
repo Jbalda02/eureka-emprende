@@ -13,8 +13,11 @@ public final class DocumentoConsentimientoIa {
     /**
      * 1.1 (Sprint 5): el roadmap y el asistente usan también indicadores del emprendimiento y los mensajes
      * del chat, y el proveedor se elige por configuración. Cambió lo que se envía: hay que volver a decidir.
+     * 1.2: el roadmap se basa en los datos del negocio, así que se envía toda su descripción (qué ofrece, a
+     * qué público se dirige, qué lo diferencia, historia y propósito), su tipo, categorías, ciudad y año de
+     * creación.
      */
-    public static final String VERSION = "1.1";
+    public static final String VERSION = "1.2";
     public static final LocalDate FECHA_PUBLICACION = LocalDate.of(2026, 12, 1);
     public static final List<AlcanceConsentimiento> ALCANCE =
             List.of(AlcanceConsentimiento.ROADMAP, AlcanceConsentimiento.ASISTENTE);
@@ -22,7 +25,9 @@ public final class DocumentoConsentimientoIa {
     public static final String TITULO = "Consentimiento para el tratamiento de datos mediante inteligencia artificial";
 
     public static final List<String> DATOS_QUE_SE_ENVIAN = List.of(
-            "Nombre comercial, estado y descripción de tus emprendimientos (historia y objetivos que registraste)",
+            "Nombre comercial, estado, tipo, categorías, ciudad, año de creación y descripción de tus "
+                    + "emprendimientos (qué ofrecen, a qué público se dirigen, qué los diferencia, historia y "
+                    + "propósito que registraste)",
             "Atributos de tu perfil de emprendedor: sector, etapa, antigüedad, tamaño de equipo, ciudad de "
                     + "operación y objetivo a corto plazo",
             "Indicadores de tus emprendimientos: visualizaciones, número y promedio de valoraciones, "
@@ -40,7 +45,8 @@ public final class DocumentoConsentimientoIa {
             respuestas del asistente conversacional.
 
             Si aceptas, enviaremos a ese proveedor únicamente, y solo cuando uses esas funciones: el nombre \
-            comercial, el estado y la descripción de tus emprendimientos (historia y objetivos); los atributos \
+            comercial, el estado, el tipo, las categorías, la ciudad, el año de creación y la descripción de tus \
+            emprendimientos (qué ofrecen, a qué público se dirigen, qué los diferencia, historia y propósito); los atributos \
             de tu perfil de emprendedor (sector, etapa, antigüedad, tamaño de equipo, ciudad de operación y \
             objetivo a corto plazo); indicadores de tus emprendimientos (visualizaciones, número y promedio de \
             valoraciones, autoevaluaciones y su resultado, avance del roadmap, estado del código QR y cantidad \

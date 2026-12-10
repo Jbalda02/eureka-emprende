@@ -91,7 +91,7 @@ class ConsentimientoIaServiceImplTest {
 
     @Test
     void aceptarRegistraUsuarioVersionAlcanceResultadoYFecha(CapturedOutput salida) {
-        EstadoConsentimientoDTO estado = servicio.registrar(7, " 1.1 ", true);
+        EstadoConsentimientoDTO estado = servicio.registrar(7, " 1.2 ", true);
 
         ConsentimientoIa guardado = guardado();
         assertThat(guardado.getIdUsuario()).isEqualTo(7);
@@ -106,7 +106,7 @@ class ConsentimientoIaServiceImplTest {
 
     @Test
     void rechazarTambienQuedaRegistrado() {
-        EstadoConsentimientoDTO estado = servicio.registrar(7, "1.1", false);
+        EstadoConsentimientoDTO estado = servicio.registrar(7, DocumentoConsentimientoIa.VERSION, false);
 
         assertThat(guardado().getResultado()).isEqualTo(ResultadoConsentimiento.RECHAZADO);
         assertThat(estado.estado()).isEqualTo(EstadoConsentimiento.RECHAZADO);
@@ -128,13 +128,13 @@ class ConsentimientoIaServiceImplTest {
 
     @Test
     void revocarUnAceptadoAgregaUnRegistroRevocadoConLaMismaVersionYAlcance() {
-        ultimoEs(registro("1.1", ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO));
+        ultimoEs(registro(DocumentoConsentimientoIa.VERSION, ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO));
 
         EstadoConsentimientoDTO estado = servicio.revocar(7);
 
         ConsentimientoIa guardado = guardado();
         assertThat(guardado.getResultado()).isEqualTo(ResultadoConsentimiento.REVOCADO);
-        assertThat(guardado.getVersion()).isEqualTo("1.1");
+        assertThat(guardado.getVersion()).isEqualTo(DocumentoConsentimientoIa.VERSION);
         assertThat(guardado.getAlcance()).isEqualTo(ALCANCE_COMPLETO);
         assertThat(estado.estado()).isEqualTo(EstadoConsentimiento.REVOCADO);
         assertThat(estado.vigente()).isFalse();
@@ -142,7 +142,7 @@ class ConsentimientoIaServiceImplTest {
 
     @Test
     void revocarSinUnAceptadoNoAgregaRegistros() {
-        ultimoEs(registro("1.1", ALCANCE_COMPLETO, ResultadoConsentimiento.RECHAZADO));
+        ultimoEs(registro(DocumentoConsentimientoIa.VERSION, ALCANCE_COMPLETO, ResultadoConsentimiento.RECHAZADO));
 
         assertThat(servicio.revocar(7).estado()).isEqualTo(EstadoConsentimiento.RECHAZADO);
         verify(repositorio, never()).save(any());
@@ -152,7 +152,7 @@ class ConsentimientoIaServiceImplTest {
 
     @Test
     void conUnConsentimientoVigenteLaTransferenciaSePermite() {
-        ultimoEs(registro("1.1", ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO));
+        ultimoEs(registro(DocumentoConsentimientoIa.VERSION, ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO));
 
         assertThatCode(() -> servicio.exigirConsentimientoVigente(7, AlcanceConsentimiento.ROADMAP, "generar_roadmap"))
                 .doesNotThrowAnyException();
@@ -174,8 +174,8 @@ class ConsentimientoIaServiceImplTest {
     @Test
     void rechazadoRevocadoOVersionAnteriorBloquean() {
         for (ConsentimientoIa ultimo : List.of(
-                registro("1.1", ALCANCE_COMPLETO, ResultadoConsentimiento.RECHAZADO),
-                registro("1.1", ALCANCE_COMPLETO, ResultadoConsentimiento.REVOCADO),
+                registro(DocumentoConsentimientoIa.VERSION, ALCANCE_COMPLETO, ResultadoConsentimiento.RECHAZADO),
+                registro(DocumentoConsentimientoIa.VERSION, ALCANCE_COMPLETO, ResultadoConsentimiento.REVOCADO),
                 registro("0.9", ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO))) {
             ultimoEs(ultimo);
             assertThatThrownBy(() -> servicio.exigirConsentimientoVigente(7, AlcanceConsentimiento.ROADMAP, "generar_roadmap"))
@@ -186,7 +186,7 @@ class ConsentimientoIaServiceImplTest {
 
     @Test
     void unAlcanceQueNoIncluyeLaFuncionBloquea() {
-        ultimoEs(registro("1.1", "ASISTENTE", ResultadoConsentimiento.ACEPTADO));
+        ultimoEs(registro(DocumentoConsentimientoIa.VERSION, "ASISTENTE", ResultadoConsentimiento.ACEPTADO));
 
         assertThatThrownBy(() -> servicio.exigirConsentimientoVigente(7, AlcanceConsentimiento.ROADMAP, "generar_roadmap"))
                 .isInstanceOf(ConsentimientoRequeridoException.class);
@@ -196,10 +196,10 @@ class ConsentimientoIaServiceImplTest {
     @Test
     void unRegistroIncompletoBloquea() {
         for (ConsentimientoIa incompleto : List.of(
-                ConsentimientoIa.registrar(7, "1.1", "", ResultadoConsentimiento.ACEPTADO, AHORA),
-                ConsentimientoIa.registrar(7, "1.1", "DESCONOCIDO", ResultadoConsentimiento.ACEPTADO, AHORA),
-                ConsentimientoIa.registrar(7, "1.1", ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO, null),
-                ConsentimientoIa.registrar(null, "1.1", ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO, AHORA))) {
+                ConsentimientoIa.registrar(7, DocumentoConsentimientoIa.VERSION, "", ResultadoConsentimiento.ACEPTADO, AHORA),
+                ConsentimientoIa.registrar(7, DocumentoConsentimientoIa.VERSION, "DESCONOCIDO", ResultadoConsentimiento.ACEPTADO, AHORA),
+                ConsentimientoIa.registrar(7, DocumentoConsentimientoIa.VERSION, ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO, null),
+                ConsentimientoIa.registrar(null, DocumentoConsentimientoIa.VERSION, ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO, AHORA))) {
             ultimoEs(incompleto);
             assertThatThrownBy(() -> servicio.exigirConsentimientoVigente(7, AlcanceConsentimiento.ROADMAP, "generar_roadmap"))
                     .isInstanceOf(ConsentimientoRequeridoException.class);
@@ -225,8 +225,8 @@ class ConsentimientoIaServiceImplTest {
     void elHistorialListaLasDecisionesDeMasRecienteAMasAntigua() {
         when(usuarios.existsById(7)).thenReturn(true);
         when(repositorio.findByIdUsuarioOrderByFechaDecisionDescIdDesc(7)).thenReturn(List.of(
-                registro("1.1", ALCANCE_COMPLETO, ResultadoConsentimiento.REVOCADO),
-                registro("1.1", ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO)));
+                registro(DocumentoConsentimientoIa.VERSION, ALCANCE_COMPLETO, ResultadoConsentimiento.REVOCADO),
+                registro(DocumentoConsentimientoIa.VERSION, ALCANCE_COMPLETO, ResultadoConsentimiento.ACEPTADO)));
 
         assertThat(servicio.historialDeUsuario(7))
                 .extracting(r -> r.resultado())

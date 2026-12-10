@@ -6,6 +6,7 @@ import com.example.eureka.entrepreneurship.domain.model.DescripcionEmprendimient
 import com.example.eureka.entrepreneurship.domain.model.Emprendimientos;
 import com.example.eureka.entrepreneurship.port.out.IEmprendimientosDescripcionRepository;
 import com.example.eureka.ia.domain.model.ContextoEmprendimientoIa;
+import com.example.eureka.ia.domain.model.NegocioIa;
 import com.example.eureka.ia.domain.model.ContextoUsuarioIa;
 import com.example.eureka.ia.domain.model.IndicadoresIa;
 import com.example.eureka.ia.domain.model.PerfilIa;
@@ -108,7 +109,30 @@ public class ContextoIaServiceImpl implements ContextoIaService {
         }
         return new ContextoEmprendimientoIa(id, e.getNombreComercial(), e.getEstadoEmprendimiento(),
                 descripcionBuilder.construirHistoria(textos), descripcionBuilder.construirObjetivo(textos),
-                perfil, datos, etapa, brechas, null);
+                perfil, datos, etapa, brechas, null, negocioDe(e, textos));
+    }
+
+    /** Datos del negocio en sí (RF-12): lo que ofrece, a quién, qué lo diferencia, tipo, categorías y ciudad */
+    private NegocioIa negocioDe(Emprendimientos e, List<DescripcionEmprendimiento> textos) {
+        String tipo = null;
+        if (e.getTiposEmprendimientos() != null) {
+            tipo = java.util.stream.Stream.of(e.getTiposEmprendimientos().getTipo(), e.getTiposEmprendimientos().getSubTipo())
+                    .filter(t -> t != null && !t.isBlank())
+                    .map(String::trim)
+                    .collect(java.util.stream.Collectors.joining(" - "));
+        }
+        List<String> categorias = e.getEmprendimientoCategorias() == null ? List.of()
+                : e.getEmprendimientoCategorias().stream()
+                        .map(c -> c.getCategoria() == null ? null : c.getCategoria().getNombre())
+                        .filter(n -> n != null && !n.isBlank())
+                        .distinct()
+                        .toList();
+        String ciudad = e.getCiudades() == null ? null : e.getCiudades().getNombreCiudad();
+        Integer anio = e.getAnioCreacion() == null ? null : e.getAnioCreacion().getYear();
+        return new NegocioIa(tipo == null || tipo.isBlank() ? null : tipo, categorias, ciudad, anio,
+                descripcionBuilder.construir(textos, RoadmapDescripcionBuilder.DESC_OFERTA),
+                descripcionBuilder.construir(textos, RoadmapDescripcionBuilder.DESC_DIFERENCIADOR),
+                descripcionBuilder.construir(textos, RoadmapDescripcionBuilder.DESC_PUBLICO_OBJETIVO));
     }
 
     /** El resultado (RF-08) de la autoevaluación más reciente; null si no se puede interpretar */
