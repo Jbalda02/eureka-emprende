@@ -101,6 +101,8 @@ public class WebSecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, CATALOGOS_HEREDADOS).hasRole("ADMINISTRADOR")
                         // RF-11b: parámetros del sistema, solo ADMINISTRADOR (403 antes de validar el cuerpo)
                         .requestMatchers("/v1/admin/parametros/**").hasRole("ADMINISTRADOR")
+                        // RF-33: consumo de IA y costo estimado, solo ADMINISTRADOR
+                        .requestMatchers("/v1/admin/consumo-ia/**").hasRole("ADMINISTRADOR")
                         .requestMatchers("/v1/metricas-generales/**", "/v1/metricas/save", "/v1/metricas/update",
                                 "/v1/metricas/cantidad-visualizacion").hasRole("ADMINISTRADOR")
                         // Vitrina pública de emprendimientos: SOLO lectura. Antes estas rutas eran públicas para

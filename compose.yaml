@@ -60,6 +60,8 @@ services:
       - AI_ANTHROPIC_FALLBACKS=${AI_ANTHROPIC_FALLBACKS:-true}
       # Compatibilidad v1: solo se usa con AI_PROVIDER=openai y sin AI_API_KEY
       - GPT_KEY=${GPT_KEY:-}
+      # Precios de referencia del reporte de consumo (USD por millón de tokens); vacío = los del código
+      - AI_PRECIOS=${AI_PRECIOS:-}
       # Limite de mensajes al asistente por usuario y ventana (RF-21)
       - ASISTENTE_LIMITE_MENSAJES=${ASISTENTE_LIMITE_MENSAJES:-30}
       - ASISTENTE_LIMITE_VENTANA=${ASISTENTE_LIMITE_VENTANA:-24h}
